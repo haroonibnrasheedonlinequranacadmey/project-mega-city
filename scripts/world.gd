@@ -13,6 +13,7 @@ var zone_damage_clock := 0.0
 var safe_zone_ring: MeshInstance3D
 var match_finished := false
 var startup_landmark_mesh: MeshInstance3D
+var static_render_landmark: MeshInstance3D
 
 func _ready() -> void:
     # Stage startup across rendered frames so the browser does not stall on
@@ -57,6 +58,15 @@ func _ready() -> void:
         " | landmark_visible=", startup_landmark_mesh.is_visible_in_tree() if is_instance_valid(startup_landmark_mesh) else false,
         " | landmark_in_frustum=", gameplay_camera.is_position_in_frustum(startup_landmark_mesh.global_position) if gameplay_camera and is_instance_valid(startup_landmark_mesh) else false,
         " | landmark_mesh_valid=", startup_landmark_mesh.mesh != null if is_instance_valid(startup_landmark_mesh) else false,
+        " | dynamic_surface_count=", startup_landmark_mesh.mesh.get_surface_count() if is_instance_valid(startup_landmark_mesh) and startup_landmark_mesh.mesh else -1,
+        " | dynamic_mesh_aabb=", startup_landmark_mesh.get_aabb() if is_instance_valid(startup_landmark_mesh) else AABB(),
+        " | dynamic_layers=", startup_landmark_mesh.layers if is_instance_valid(startup_landmark_mesh) else 0,
+        " | static_landmark_visible=", static_render_landmark.is_visible_in_tree() if is_instance_valid(static_render_landmark) else false,
+        " | static_landmark_in_frustum=", gameplay_camera.is_position_in_frustum(static_render_landmark.global_position) if gameplay_camera and is_instance_valid(static_render_landmark) else false,
+        " | static_surface_count=", static_render_landmark.mesh.get_surface_count() if is_instance_valid(static_render_landmark) and static_render_landmark.mesh else -1,
+        " | static_mesh_aabb=", static_render_landmark.get_aabb() if is_instance_valid(static_render_landmark) else AABB(),
+        " | static_layers=", static_render_landmark.layers if is_instance_valid(static_render_landmark) else 0,
+        " | renderer=", RenderingServer.get_current_rendering_method(),
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
@@ -220,7 +230,8 @@ func _make_city() -> void:
 func _make_startup_landmark() -> void:
     # This scene-backed mesh independently checks whether the Web renderer
     # draws pre-imported mesh resources as well as runtime-created city meshes.
-    add_child(STATIC_LANDMARK_SCENE.instantiate())
+    static_render_landmark = STATIC_LANDMARK_SCENE.instantiate() as MeshInstance3D
+    add_child(static_render_landmark)
     # Visible downtown landmark beside the central avenue. It gives the
     # player a clear near-field reference from the initial spawn camera.
     var concrete := _mat(Color(0.43, 0.48, 0.51), 0.82)
