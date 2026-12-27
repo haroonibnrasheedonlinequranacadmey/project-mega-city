@@ -6,6 +6,11 @@ var traffic: Array[Dictionary] = []
 var police_car: Node3D
 var player: CharacterBody3D
 var clock := 0.0
+var safe_radius := 78.0
+var safe_zone_clock := 0.0
+var zone_damage_clock := 0.0
+var safe_zone_ring: MeshInstance3D
+var match_finished := false
 
 func _ready() -> void:
     _make_environment()
@@ -16,9 +21,15 @@ func _ready() -> void:
     player.position = Vector3(0, 0.15, 8)
     add_child(player)
     _spawn_bots()
+    _create_safe_zone()
 
 func _process(delta: float) -> void:
     clock += delta
+    _update_safe_zone(delta)
+    if not match_finished and is_instance_valid(player) and get_tree().get_nodes_in_group("enemies").is_empty():
+        match_finished = true
+        if player.has_method("show_match_result"):
+            player.show_match_result("VICTORY  •  ALL 8 HOSTILES ELIMINATED")
     for item in traffic:
         var vehicle: Node3D = item.node
         vehicle.position.x += float(item.speed) * delta
@@ -294,3 +305,43 @@ func _spawn_bots() -> void:
         var radius := rng.randf_range(25.0,48.0)
         bot.position = Vector3(cos(angle)*radius,0.1,sin(angle)*radius)
         add_child(bot)
+
+func _create_safe_zone() -> void:
+    safe_zone_ring = MeshInstance3D.new()
+    safe_zone_ring.name = "SafeZoneBoundary"
+    var ring := TorusMesh.new()
+    ring.major_radius = safe_radius
+    ring.minor_radius = 0.22
+    ring.rings = 96
+    ring.ring_segments = 8
+    safe_zone_ring.mesh = ring
+    safe_zone_ring.position.y = 0.18
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.10, 0.58, 1.0, 0.78)
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.emission_enabled = true
+    material.emission = Color(0.04, 0.24, 0.65)
+    safe_zone_ring.material_override = material
+    add_child(safe_zone_ring)
+
+func _update_safe_zone(delta: float) -> void:
+    safe_zone_clock += delta
+    if safe_zone_clock > 25.0 and safe_radius > 16.0:
+        safe_radius = maxf(16.0, safe_radius - 0.12 * delta)
+        var ring_mesh := safe_zone_ring.mesh as TorusMesh
+        ring_mesh.major_radius = safe_radius
+    zone_damage_clock += delta
+    if zone_damage_clock < 1.0:
+        return
+    zone_damage_clock = 0.0
+    if is_instance_valid(player):
+        var player_distance := Vector2(player.global_position.x, player.global_position.z).length()
+        if player_distance > safe_radius and player.has_method("take_damage"):
+            player.take_damage(5.0)
+    for enemy in get_tree().get_nodes_in_group("enemies"):
+        if not is_instance_valid(enemy):
+            continue
+        var enemy_distance := Vector2(enemy.global_position.x, enemy.global_position.z).length()
+        if enemy_distance > safe_radius and enemy.has_method("take_damage"):
+            enemy.take_damage(5.0)
