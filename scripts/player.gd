@@ -33,47 +33,19 @@ func _ready() -> void:
     # Keep the cursor usable on startup; the first click captures it.
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     pivot = $CameraPivot
-    var spring: SpringArm3D = $CameraPivot/SpringArm3D
-    # Keep the camera at a predictable over-the-shoulder distance. The old
-    # spring collision could retract the camera into the player on Web builds.
-    spring.collision_mask = 0
-    spring.spring_length = 6.5
-    spring.add_excluded_object(get_rid())
-    var gameplay_camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+    var gameplay_camera: Camera3D = $CameraPivot/Camera3D
+    # A direct Camera3D child is more reliable in Godot WebGL than a camera
+    # nested under SpringArm3D. Keep its transform simple and deterministic.
+    gameplay_camera.position = Vector3(0, 0, 6.5)
     gameplay_camera.near = 0.05
     gameplay_camera.far = 500.0
     gameplay_camera.fov = 72.0
-    # All current world geometry uses visual layer 1; keep the mask small and explicit for WebGL.
     gameplay_camera.cull_mask = 1
     gameplay_camera.make_current()
-    pivot.rotation.x = deg_to_rad(-4.0)
+    pivot.rotation.x = deg_to_rad(-12.0)
     _build_human()
     _build_first_person_weapon()
     _build_hud()
-    _build_web_render_probe(gameplay_camera)
-    print("WEB_PROBE_DIAGNOSTIC | feature_web=", OS.has_feature("web"),
-        " | probe_found=", gameplay_camera.get_node_or_null("WebGL_Render_Probe") != null,
-        " | camera_enabled=", gameplay_camera.is_current())
-
-func _build_web_render_probe(camera: Camera3D) -> void:
-    # Temporary Web-only diagnostic geometry. It is fixed in camera space so
-    # the Chromium test can distinguish a camera/rendering failure from a
-    # world-placement/culling failure. Removed after WebGL rendering is fixed.
-    if not OS.has_feature("web"):
-        return
-    var probe := MeshInstance3D.new()
-    probe.name = "WebGL_Render_Probe"
-    var probe_mesh := BoxMesh.new()
-    probe_mesh.size = Vector3(5.0, 5.0, 0.8)
-    probe.mesh = probe_mesh
-    var probe_material := StandardMaterial3D.new()
-    probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    probe_material.albedo_color = Color(1.0, 0.02, 0.75)
-    probe_material.emission_enabled = true
-    probe_material.emission = Color(0.65, 0.0, 0.42)
-    probe.material_override = probe_material
-    probe.position = Vector3(-3.0, -0.5, -18.0)
-    camera.add_child(probe)
 
 func _material(color: Color, roughness := 0.8) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -133,7 +105,7 @@ func _build_first_person_weapon() -> void:
     # Original low-poly 3D rifle model attached to the camera for first-person play.
     weapon_view = Node3D.new()
     weapon_view.name = "FirstPersonRifle"
-    var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+    var camera: Camera3D = $CameraPivot/Camera3D
     camera.add_child(weapon_view)
     weapon_view.position = Vector3(0.34,-0.30,-0.62)
     weapon_view.rotation_degrees = Vector3(-2.0,-5.0,0.0)
@@ -191,17 +163,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _toggle_camera() -> void:
     is_third_person = not is_third_person
-    var spring: SpringArm3D = $CameraPivot/SpringArm3D
+    var camera: Camera3D = $CameraPivot/Camera3D
     if is_third_person:
         $CameraPivot.position.y = 1.55
-        spring.spring_length = 5.0
+        camera.position = Vector3(0, 0, 6.5)
         body_visual.visible = true
         weapon_view.visible = false
     else:
         $CameraPivot.position.y = 1.62
-        spring.spring_length = 0.12
+        camera.position = Vector3(0, 0, 0.12)
         body_visual.visible = false
         weapon_view.visible = true
+    camera.make_current()
     _update_hud()
 
 func _physics_process(delta: float) -> void:
@@ -360,7 +333,7 @@ func _shoot() -> void:
     ammo -= 1
     fire_cooldown = 0.16
     _update_hud()
-    var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+    var camera: Camera3D = $CameraPivot/Camera3D
     var origin := camera.global_position
     var direction := -camera.global_transform.basis.z
     var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 110.0)
