@@ -24,11 +24,13 @@ var is_third_person := true
 var kills := 0
 var match_result_shown := false
 var hud_match: Label
+var weapon_view: Node3D
 
 func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     pivot = $CameraPivot
     _build_human()
+    _build_first_person_weapon()
     _build_hud()
 
 func _material(color: Color, roughness := 0.8) -> StandardMaterial3D:
@@ -84,6 +86,35 @@ func _build_human() -> void:
     left_arm = _limb(body_visual,Vector3(-0.31,1.35,0),0.085,0.65,shirt,skin)
     right_arm = _limb(body_visual,Vector3(0.31,1.35,0),0.085,0.65,shirt,skin)
 
+
+func _build_first_person_weapon() -> void:
+    # Original low-poly 3D rifle model attached to the camera for first-person play.
+    weapon_view = Node3D.new()
+    weapon_view.name = "FirstPersonRifle"
+    var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+    camera.add_child(weapon_view)
+    weapon_view.position = Vector3(0.34,-0.30,-0.62)
+    weapon_view.rotation_degrees = Vector3(-2.0,-5.0,0.0)
+    var dark := _material(Color(0.055,0.065,0.075),0.38)
+    var metal := _material(Color(0.20,0.23,0.25),0.30)
+    var grip := _material(Color(0.12,0.095,0.07),0.82)
+    _weapon_box(weapon_view,Vector3(0.16,0.15,0.62),Vector3(0,0,0),dark)
+    _weapon_box(weapon_view,Vector3(0.075,0.075,0.48),Vector3(0,0.015,-0.52),metal)
+    _weapon_box(weapon_view,Vector3(0.12,0.24,0.16),Vector3(0,-0.17,0.14),grip)
+    _weapon_box(weapon_view,Vector3(0.13,0.28,0.13),Vector3(0,-0.19,-0.13),dark)
+    _weapon_box(weapon_view,Vector3(0.12,0.10,0.22),Vector3(0,0.12,0.04),metal)
+    _weapon_box(weapon_view,Vector3(0.045,0.07,0.09),Vector3(0,0.20,0.04),dark)
+    weapon_view.visible = not is_third_person
+
+func _weapon_box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> void:
+    var part := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    part.mesh = mesh
+    part.material_override = material
+    part.position = pos
+    parent.add_child(part)
+
 func _limb(parent: Node3D, pos: Vector3, radius: float, length: float, material: Material, hand_material: Material) -> Node3D:
     var pivot_node := Node3D.new()
     pivot_node.position = pos
@@ -121,10 +152,12 @@ func _toggle_camera() -> void:
         $CameraPivot.position.y = 1.55
         spring.spring_length = 5.0
         body_visual.visible = true
+        weapon_view.visible = false
     else:
         $CameraPivot.position.y = 1.62
         spring.spring_length = 0.12
         body_visual.visible = false
+        weapon_view.visible = true
     _update_hud()
 
 func _physics_process(delta: float) -> void:
