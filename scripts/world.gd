@@ -49,6 +49,7 @@ func _ready() -> void:
         " | camera_current=", active_camera == gameplay_camera,
         " | camera_position=", gameplay_camera.global_position if gameplay_camera else Vector3.ZERO,
         " | camera_local_position=", gameplay_camera.position if gameplay_camera else Vector3.ZERO,
+        " | camera_forward=", (-gameplay_camera.global_transform.basis.z).normalized() if gameplay_camera else Vector3.ZERO,
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
