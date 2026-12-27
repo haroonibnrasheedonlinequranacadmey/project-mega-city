@@ -289,7 +289,7 @@ func _spawn_bots() -> void:
     for i in range(8):
         var bot := CharacterBody3D.new()
         bot.set_script(BOT_SCRIPT)
-        bot.target = player
+        bot.set("target", player)
         var angle := TAU * float(i) / 8.0
         var radius := rng.randf_range(25.0,48.0)
         bot.position = Vector3(cos(angle)*radius,0.1,sin(angle)*radius)
