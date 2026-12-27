@@ -13,6 +13,7 @@ var safe_zone_clock := 0.0
 var zone_damage_clock := 0.0
 var safe_zone_ring: MeshInstance3D
 var match_finished := false
+var match_started := false
 var startup_landmark_mesh: MeshInstance3D
 var static_render_landmark: MeshInstance3D
 var server_probe_mesh: BoxMesh
@@ -22,7 +23,7 @@ var server_probe_instance: RID
 func _create_web_root_camera() -> void:
     if not OS.has_feature("web") or not is_instance_valid(player):
         return
-    var player_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+    var player_camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
     if player_camera == null:
         return
     player_camera.current = false
@@ -39,13 +40,16 @@ func _create_web_root_camera() -> void:
 func _sync_web_root_camera() -> void:
     if not OS.has_feature("web") or not is_instance_valid(web_camera) or not is_instance_valid(player):
         return
-    var player_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+    var player_camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
     if player_camera:
         web_camera.global_transform = player_camera.global_transform
     if not web_camera.current:
         web_camera.make_current()
 
 func _ready() -> void:
+    # Keep 3D enabled on the root viewport. Some web startup configurations
+    # may otherwise show only the 2D HUD and the viewport clear color.
+    get_viewport().disable_3d = false
     # Stage startup across rendered frames so the browser does not stall on
     # one large scene-construction burst (especially integrated GPUs).
     player = PLAYER_SCENE.instantiate()
@@ -70,15 +74,11 @@ func _ready() -> void:
     _spawn_bots()
     _spawn_loot()
     _create_safe_zone()
-
-    # Explicitly bind the scene's World3D to the root viewport on Web.
-    # This should already be the default, but the browser build diagnostics
-    # showed visible nodes and a current camera while the viewport drew no 3D.
-    if OS.has_feature("web"):
-        get_viewport().world_3d = get_world_3d()
+    # Do not evaluate victory until the first set of enemies has spawned.
+    match_started = true
 
     # Reassert the gameplay camera after the world is fully assembled.
-    var gameplay_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+    var gameplay_camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
     if OS.has_feature("web") and is_instance_valid(web_camera):
         _sync_web_root_camera()
         web_camera.make_current()
@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
     _collect_loot()
     if is_instance_valid(player) and player.has_method("set_match_info"):
         player.set_match_info(get_tree().get_nodes_in_group("enemies").size())
-    if not match_finished and is_instance_valid(player) and get_tree().get_nodes_in_group("enemies").is_empty():
+    if match_started and not match_finished and is_instance_valid(player) and get_tree().get_nodes_in_group("enemies").is_empty():
         match_finished = true
         if player.has_method("show_match_result"):
             player.show_match_result("VICTORY  •  ALL 8 HOSTILES ELIMINATED")
@@ -210,20 +210,8 @@ func _make_environment() -> void:
     # SSAO is expensive on Intel UHD and unnecessary for the playable prototype.
     e.ssao_enabled = false
     e.ssr_enabled = false
-    if OS.has_feature("web"):
-        # A/B diagnostic: remove the ProceduralSky shader from the Web path.
-        # If geometry reappears, the sky pass was interfering with 3D draws.
-        e.background_mode = Environment.BG_COLOR
-        e.background_color = Color(0.42, 0.62, 0.78)
-        e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-        e.ambient_light_color = Color(0.68, 0.70, 0.72)
-        e.ambient_light_energy = 0.85
-        e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-    if not OS.has_feature("web"):
-        env.environment = e
-        add_child(env)
-    # On the Web path, skip WorldEnvironment entirely while isolating the
-    # renderer issue; keep the directional light and all original geometry.
+    env.environment = e
+    add_child(env)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
     sun.light_energy = 1.25
