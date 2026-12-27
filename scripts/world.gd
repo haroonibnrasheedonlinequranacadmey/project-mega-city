@@ -18,6 +18,7 @@ func _ready() -> void:
     _make_city_detail()
     _make_traffic()
     _make_police()
+    _make_drivable_vehicles()
     player = PLAYER_SCENE.instantiate()
     player.position = Vector3(0, 0.15, 8)
     add_child(player)
@@ -337,6 +338,18 @@ func _make_traffic() -> void:
         bike.position = Vector3(65.0-i*30.0,0.0,-2.0)
         add_child(bike)
         traffic.append({"node":bike,"speed":-10.0-i,"heading":PI})
+
+
+func _make_drivable_vehicles() -> void:
+    var colors := [Color(0.08,0.28,0.62),Color(0.58,0.12,0.08),Color(0.16,0.18,0.19)]
+    var positions := [Vector3(16,0,18),Vector3(-18,0,-18),Vector3(34,0,5)]
+    for i in range(positions.size()):
+        var car := _make_vehicle(colors[i])
+        car.name = "DrivableVehicle_%d" % (i+1)
+        car.position = positions[i]
+        car.add_to_group("drivable_vehicles")
+        car.set_meta("occupied",false)
+        add_child(car)
 
 func _make_police() -> void:
     police_car = _make_vehicle(Color(0.88,0.89,0.91),false,true)
