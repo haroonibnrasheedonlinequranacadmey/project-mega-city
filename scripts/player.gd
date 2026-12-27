@@ -29,10 +29,18 @@ var driving_vehicle: Node3D
 var vehicle_speed := 0.0
 
 func _ready() -> void:
-    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    # Web browsers require a user gesture before pointer-lock can be requested.
+    # Keep the cursor usable on startup; the first click captures it.
+    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     pivot = $CameraPivot
-    # Explicitly activate the gameplay camera after the player is instanced.
+    var spring: SpringArm3D = $CameraPivot/SpringArm3D
+    # Exclude the player's own capsule so the third-person camera cannot be
+    # pushed into the character by its collision cast.
+    spring.add_excluded_object(get_rid())
     var gameplay_camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+    gameplay_camera.near = 0.05
+    gameplay_camera.far = 500.0
+    gameplay_camera.fov = 72.0
     gameplay_camera.make_current()
     pivot.rotation.x = deg_to_rad(-9.0)
     _build_human()
