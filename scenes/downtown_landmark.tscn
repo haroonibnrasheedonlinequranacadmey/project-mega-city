@@ -12,4 +12,4 @@ emission = Color(0.7, 0.12, 0.015, 1)
 [node name="Static_Downtown_Render_Landmark" type="MeshInstance3D"]
 mesh = SubResource("BoxMesh_landmark")
 material_override = SubResource("Material_landmark")
-position = Vector3(-7.5, 9, -30)
+position = Vector3(8, 9, -28)
