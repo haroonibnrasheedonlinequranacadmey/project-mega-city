@@ -46,6 +46,29 @@ jobs:
             exit 1
           fi
           test -s build/web/index.html
+      - name: Install Chromium browser test dependencies
+        run: |
+          npm install --no-save playwright pngjs
+          npx playwright install --with-deps chromium
+      - name: Serve exported Web build for browser test
+        run: |
+          python3 -m http.server 4173 --directory build/web >/tmp/mega-city-http.log 2>&1 &
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:4173/index.html >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/index.html >/dev/null
+      - name: Verify actual Godot WebGL scene in Chromium
+        run: node tests/web_smoke_test.mjs
+      - name: Upload browser screenshot for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mega-city-browser-smoke
+          path: build/web-smoke.png
+          if-no-files-found: ignore
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
