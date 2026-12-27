@@ -21,6 +21,9 @@ var hud_health: Label
 var hud_ammo: Label
 var hud_status: Label
 var is_third_person := true
+var kills := 0
+var match_result_shown := false
+var hud_match: Label
 
 func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -104,6 +107,8 @@ func _unhandled_input(event: InputEvent) -> void:
         pivot.rotation.x = clamp(pivot.rotation.x, deg_to_rad(-42), deg_to_rad(32))
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
         _toggle_camera()
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER and (health <= 0.0 or match_result_shown):
+        get_tree().reload_current_scene()
     if event.is_action_pressed("ui_cancel"):
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     if event is InputEventMouseButton and event.pressed:
@@ -168,6 +173,11 @@ func _build_hud() -> void:
     hud_ammo.add_theme_font_size_override("font_size", 22)
     hud_ammo.add_theme_color_override("font_color", Color.WHITE)
     layer.add_child(hud_ammo)
+    hud_match = Label.new()
+    hud_match.position = Vector2(24, 128)
+    hud_match.add_theme_font_size_override("font_size", 18)
+    hud_match.add_theme_color_override("font_color", Color(0.55,0.82,1.0))
+    layer.add_child(hud_match)
     hud_status = Label.new()
     hud_status.position = Vector2(24, 94)
     hud_status.add_theme_font_size_override("font_size", 18)
@@ -186,13 +196,35 @@ func _update_hud() -> void:
     if is_instance_valid(hud_health):
         hud_health.text = "HEALTH  %d" % int(health)
         hud_ammo.text = "RIFLE  %02d / %03d   [R] RELOAD" % [ammo,reserve_ammo]
-        hud_status.text = "SURVIVE  •  WASD MOVE  SHIFT RUN  SPACE JUMP  CLICK FIRE  V CAMERA"
+        hud_status.text = "WASD MOVE  SHIFT RUN  SPACE JUMP  CLICK FIRE  V CAMERA"
+        hud_match.text = "HOSTILES  8   •   KILLS  %d   •   [E] PICK UP" % kills
+
+func apply_pickup(kind: String) -> void:
+    if health <= 0.0 or match_result_shown:
+        return
+    if kind == "medkit":
+        if health >= 100.0:
+            return
+        health = minf(100.0, health + 35.0)
+        hud_status.text = "MEDKIT COLLECTED  +35 HEALTH"
+    elif kind == "ammo":
+        reserve_ammo += 45
+        hud_status.text = "AMMO COLLECTED  +45 ROUNDS"
+    _update_hud()
+
+func set_match_info(alive_count: int) -> void:
+    if is_instance_valid(hud_match):
+        hud_match.text = "HOSTILES  %d   •   KILLS  %d" % [alive_count, kills]
+
+func register_kill() -> void:
+    kills += 1
+    _update_hud()
 
 func take_damage(amount: float) -> void:
     health = maxf(0.0, health - amount)
     _update_hud()
     if health <= 0.0:
-        hud_status.text = "YOU ARE DOWN  •  Refresh to restart match"
+        hud_status.text = "YOU ARE DOWN  •  PRESS ENTER TO RESTART"
         set_physics_process(false)
         set_process_unhandled_input(false)
 
@@ -217,6 +249,7 @@ func _shoot() -> void:
             target.take_damage(34.0)
 
 func show_match_result(message: String) -> void:
+    match_result_shown = true
     if is_instance_valid(hud_status):
-        hud_status.text = message
+        hud_status.text = message + "  •  PRESS ENTER TO RESTART"
     set_physics_process(false)
