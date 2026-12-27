@@ -39,6 +39,13 @@ func _ready() -> void:
     var gameplay_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
     if gameplay_camera:
         gameplay_camera.make_current()
+    await get_tree().process_frame
+    var active_camera := get_viewport().get_camera_3d()
+    print("MEGA_CITY_WORLD_READY | player_valid=", is_instance_valid(player),
+        " | enemies=", get_tree().get_nodes_in_group("enemies").size(),
+        " | camera_found=", gameplay_camera != null,
+        " | camera_current=", active_camera == gameplay_camera,
+        " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
 func _process(delta: float) -> void:
     clock += delta
