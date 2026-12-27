@@ -176,7 +176,7 @@ try {
       if (facadeTone) architecturePixels++;
     }
   }
-  const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\\d+)/i);
+  const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\d+)/i);
   const cityMeshCount = meshMatch ? Number(meshMatch[1]) : 0;
 
   console.log("WEB_SMOKE_GL_CONTEXT", JSON.stringify(glInfo));
