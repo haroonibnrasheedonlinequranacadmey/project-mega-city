@@ -6,6 +6,7 @@ const STATIC_LANDMARK_SCENE = preload("res://scenes/downtown_landmark.tscn")
 var traffic: Array[Dictionary] = []
 var police_car: Node3D
 var player: CharacterBody3D
+var web_camera: Camera3D
 var clock := 0.0
 var safe_radius := 78.0
 var safe_zone_clock := 0.0
@@ -18,6 +19,32 @@ var server_probe_mesh: BoxMesh
 var server_probe_material: StandardMaterial3D
 var server_probe_instance: RID
 
+func _create_web_root_camera() -> void:
+    if not OS.has_feature("web") or not is_instance_valid(player):
+        return
+    var player_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+    if player_camera == null:
+        return
+    player_camera.current = false
+    web_camera = Camera3D.new()
+    web_camera.name = "WebRootGameplayCamera"
+    web_camera.fov = player_camera.fov
+    web_camera.near = 0.05
+    web_camera.far = 500.0
+    web_camera.cull_mask = 1
+    add_child(web_camera)
+    web_camera.global_transform = player_camera.global_transform
+    web_camera.make_current()
+
+func _sync_web_root_camera() -> void:
+    if not OS.has_feature("web") or not is_instance_valid(web_camera) or not is_instance_valid(player):
+        return
+    var player_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+    if player_camera:
+        web_camera.global_transform = player_camera.global_transform
+    if not web_camera.current:
+        web_camera.make_current()
+
 func _ready() -> void:
     # Stage startup across rendered frames so the browser does not stall on
     # one large scene-construction burst (especially integrated GPUs).
@@ -25,6 +52,7 @@ func _ready() -> void:
     player.position = Vector3(0, 0.15, 8)
     add_child(player)
     await get_tree().process_frame
+    _create_web_root_camera()
 
     _make_environment()
     _make_city()
@@ -51,7 +79,10 @@ func _ready() -> void:
 
     # Reassert the gameplay camera after the world is fully assembled.
     var gameplay_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-    if gameplay_camera:
+    if OS.has_feature("web") and is_instance_valid(web_camera):
+        _sync_web_root_camera()
+        web_camera.make_current()
+    elif gameplay_camera:
         gameplay_camera.make_current()
     await get_tree().process_frame
     var active_camera := get_viewport().get_camera_3d()
@@ -128,6 +159,7 @@ func _ready() -> void:
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
 func _process(delta: float) -> void:
+    _sync_web_root_camera()
     clock += delta
     _update_safe_zone(delta)
     _collect_loot()
