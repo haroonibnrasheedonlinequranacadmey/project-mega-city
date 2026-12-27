@@ -46,10 +46,6 @@ func _ready() -> void:
     # All current world geometry uses visual layer 1; keep the mask small and explicit for WebGL.
     gameplay_camera.cull_mask = 1
     gameplay_camera.make_current()
-    if OS.has_feature("web"):
-        # WebGL camera rendering is more reliable when Camera3D is a top-level
-        # viewport node rather than a transformed SpringArm3D descendant.
-        gameplay_camera.top_level = true
     pivot.rotation.x = deg_to_rad(-4.0)
     _build_human()
     _build_first_person_weapon()
@@ -175,17 +171,6 @@ func _limb(parent: Node3D, pos: Vector3, radius: float, length: float, material:
     pivot_node.add_child(hand)
     return pivot_node
 
-func _sync_web_camera() -> void:
-    if not OS.has_feature("web"):
-        return
-    var camera := get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-    if camera == null or not camera.top_level:
-        return
-    var spring := $CameraPivot/SpringArm3D as SpringArm3D
-    var pivot_transform := pivot.global_transform
-    var camera_position := pivot_transform.origin + pivot_transform.basis * Vector3(0, 0, spring.spring_length)
-    camera.global_transform = Transform3D(pivot_transform.basis, camera_position)
-
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         _shoot()
@@ -220,7 +205,6 @@ func _toggle_camera() -> void:
     _update_hud()
 
 func _physics_process(delta: float) -> void:
-    _sync_web_camera()
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
     if Input.is_key_pressed(KEY_R) and ammo < 30 and reserve_ammo > 0:
         var needed := 30 - ammo
