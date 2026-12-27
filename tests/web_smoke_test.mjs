@@ -75,11 +75,13 @@ try {
   // ground plane produced enough colors to pass even with no visible city.
   // Require the startup landmark's orange 3D sign in the central game view.
   let orangeLandmarkPixels = 0;
+  let magentaProbePixels = 0;
   for (let y = Math.floor(png.height * 0.20); y < Math.floor(png.height * 0.86); y += 1) {
     for (let x = Math.floor(png.width * 0.30); x < Math.floor(png.width * 0.78); x += 1) {
       const offset = (png.width * y + x) * 4;
       const r = png.data[offset], g = png.data[offset + 1], b = png.data[offset + 2];
       if (r > 145 && r > g * 1.65 && g > b * 1.35) orangeLandmarkPixels++;
+      if (r > 120 && b > 100 && r > g * 1.5 && b > g * 1.5) magentaProbePixels++;
     }
   }
   const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\d+)/i);
@@ -90,6 +92,7 @@ try {
     uniqueColors: unique.size,
     neutralScenePixels,
     orangeLandmarkPixels,
+    magentaProbePixels,
     cityMeshCount,
     screenshot: "build/web-smoke.png"
   }));
