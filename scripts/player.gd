@@ -215,3 +215,8 @@ func _shoot() -> void:
         var target = hit.collider
         if target.has_method("take_damage"):
             target.take_damage(34.0)
+
+func show_match_result(message: String) -> void:
+    if is_instance_valid(hud_status):
+        hud_status.text = message
+    set_physics_process(false)
