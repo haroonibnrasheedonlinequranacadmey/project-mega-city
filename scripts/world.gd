@@ -15,6 +15,7 @@ var match_finished := false
 func _ready() -> void:
     _make_environment()
     _make_city()
+    _make_city_detail()
     _make_traffic()
     _make_police()
     player = PLAYER_SCENE.instantiate()
@@ -177,6 +178,55 @@ func _make_city() -> void:
                     _mesh_box(building, Vector3(3.1,0.18,0.25), Vector3(0,2.7,d/2.0+0.1), lane)
     _make_street_furniture()
     _make_trees()
+
+
+func _make_city_detail() -> void:
+    # Three-dimensional combat cover, rooftop machinery and street-level props.
+    var concrete := _mat(Color(0.34,0.37,0.38),0.92)
+    var crate_mat := _mat(Color(0.36,0.23,0.12),0.88)
+    var metal := _mat(Color(0.18,0.21,0.23),0.48,0.42)
+    var hazard := _mat(Color(0.82,0.58,0.12),0.72)
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 884201
+    # Low concrete barricades provide real collision-backed combat cover.
+    for p in [Vector3(-7,0,12),Vector3(7,0,12),Vector3(-14,0,-7),Vector3(14,0,7),Vector3(-29,0,13),Vector3(31,0,-15),Vector3(-47,0,-27),Vector3(48,0,29)]:
+        _box(self,Vector3(3.8,1.25,0.72),p+Vector3(0,0.63,0),concrete,true)
+        _box(self,Vector3(3.9,0.12,0.78),p+Vector3(0,1.31,0),hazard,false)
+    # Stacked supply crates and industrial containers in alleys.
+    for p in [Vector3(-18,0,25),Vector3(-20,0,25),Vector3(25,0,24),Vector3(27,0,24),Vector3(-42,0,10),Vector3(43,0,-32),Vector3(8,0,-42),Vector3(-9,0,-45)]:
+        _box(self,Vector3(1.45,1.35,1.35),p+Vector3(0,0.68,0),crate_mat,true)
+        _box(self,Vector3(1.48,0.10,1.38),p+Vector3(0,1.37,0),metal,false)
+        _box(self,Vector3(0.10,1.28,1.38),p+Vector3(0.68,0.68,0),metal,false)
+    # Rooftop ventilation units make the skyline read as a lived-in city.
+    for sx in [-1,1]:
+        for sz in [-1,1]:
+            for i in range(3):
+                for j in range(3):
+                    var bx := sx*(22.0+i*18.0)
+                    var bz := sz*(22.0+j*18.0)
+                    var roof_h := 12.0 + float((i*7+j*5)%11)
+                    var unit := Node3D.new()
+                    unit.position = Vector3(bx,roof_h+0.35,bz)
+                    add_child(unit)
+                    _mesh_box(unit,Vector3(2.6,0.7,1.8),Vector3.ZERO,metal)
+                    _mesh_box(unit,Vector3(2.2,0.12,1.45),Vector3(0,0.42,0),concrete)
+                    for vent_i in range(4):
+                        _mesh_box(unit,Vector3(0.10,0.42,1.25),Vector3(-0.82+vent_i*0.55,-0.12,0),metal)
+    # Alleys receive dumpsters, bins and bollards.
+    var bin_mat := _mat(Color(0.12,0.24,0.20),0.78)
+    for p in [Vector3(-15,0,35),Vector3(15,0,35),Vector3(-35,0,-15),Vector3(35,0,15),Vector3(-55,0,4),Vector3(55,0,-4)]:
+        _box(self,Vector3(1.2,1.35,0.95),p+Vector3(0,0.68,0),bin_mat,true)
+        _box(self,Vector3(1.28,0.12,1.0),p+Vector3(0,1.38,0),metal,false)
+        for side in [-1,1]:
+            var bollard := MeshInstance3D.new()
+            var cyl := CylinderMesh.new()
+            cyl.top_radius = 0.12
+            cyl.bottom_radius = 0.16
+            cyl.height = 0.9
+            bollard.mesh = cyl
+            bollard.material_override = hazard
+            bollard.position = p+Vector3(side*1.15,0.45,0)
+            add_child(bollard)
 
 func _make_street_furniture() -> void:
     var pole_mat := _mat(Color(0.16,0.18,0.19),0.55,0.35)
