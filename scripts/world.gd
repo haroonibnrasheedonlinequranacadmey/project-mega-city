@@ -78,6 +78,10 @@ func _ready() -> void:
         RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
         RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
     )
+    var scene_cull_ids := RenderingServer.instances_cull_aabb(
+        AABB(Vector3(-100, -5, -100), Vector3(200, 60, 200)),
+        get_world_3d().scenario
+    )
     var mesh_nodes := get_tree().get_nodes_in_group("visible_city_mesh")
     print("MEGA_CITY_WORLD_READY | player_valid=", is_instance_valid(player),
         " | enemies=", get_tree().get_nodes_in_group("enemies").size(),
@@ -103,6 +107,7 @@ func _ready() -> void:
         " | rendered_objects=", visible_objects,
         " | rendered_primitives=", visible_primitives,
         " | rendered_draw_calls=", visible_draw_calls,
+        " | scenario_cull_instances=", scene_cull_ids.size(),
         " | viewport_world_valid=", viewport_world != null,
         " | viewport_world_matches_root=", viewport_world == node_world,
         " | camera_world_matches_root=", camera_world == node_world,
