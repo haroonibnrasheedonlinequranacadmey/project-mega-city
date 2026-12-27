@@ -2,7 +2,6 @@ extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/player.tscn")
 const BOT_SCRIPT = preload("res://scripts/bot.gd")
-const STATIC_LANDMARK_SCENE = preload("res://scenes/downtown_landmark.tscn")
 var traffic: Array[Dictionary] = []
 var police_car: Node3D
 var player: CharacterBody3D
@@ -15,10 +14,6 @@ var safe_zone_ring: MeshInstance3D
 var match_finished := false
 var match_started := false
 var startup_landmark_mesh: MeshInstance3D
-var static_render_landmark: MeshInstance3D
-var server_probe_mesh: BoxMesh
-var server_probe_material: StandardMaterial3D
-var server_probe_instance: RID
 
 func _create_web_root_camera() -> void:
     if not OS.has_feature("web") or not is_instance_valid(player):
@@ -61,8 +56,6 @@ func _ready() -> void:
     _make_environment()
     _make_city()
     _make_startup_landmark()
-    _make_web_render_proof()
-    _make_server_render_probe()
     await get_tree().process_frame
 
     _make_city_detail()
@@ -87,81 +80,12 @@ func _ready() -> void:
         gameplay_camera.make_current()
     await get_tree().process_frame
     var active_camera := get_viewport().get_camera_3d()
-    var viewport_world := get_viewport().world_3d
-    var node_world := get_world_3d()
-    var camera_world := gameplay_camera.get_world_3d() if gameplay_camera else null
-    var landmark_instance_rid := startup_landmark_mesh.get_instance() if is_instance_valid(startup_landmark_mesh) else RID()
-    var landmark_mesh_rid := startup_landmark_mesh.mesh.get_rid() if is_instance_valid(startup_landmark_mesh) and startup_landmark_mesh.mesh else RID()
-    await get_tree().process_frame
-    await get_tree().process_frame
-    var viewport_rid := get_viewport().get_viewport_rid()
-    var visible_objects := RenderingServer.viewport_get_render_info(
-        viewport_rid,
-        RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
-        RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME
-    )
-    var visible_primitives := RenderingServer.viewport_get_render_info(
-        viewport_rid,
-        RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
-        RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME
-    )
-    var visible_draw_calls := RenderingServer.viewport_get_render_info(
-        viewport_rid,
-        RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
-        RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
-    )
-    var scene_cull_ids := RenderingServer.instances_cull_aabb(
-        AABB(Vector3(-100, -5, -100), Vector3(200, 60, 200)),
-        get_world_3d().scenario
-    )
-    var frustum_cull_ids := RenderingServer.instances_cull_convex(
-        gameplay_camera.get_frustum(),
-        get_world_3d().scenario
-    ) if gameplay_camera else PackedInt64Array()
-    var server_probe_position_in_frustum := gameplay_camera.is_position_in_frustum(Vector3(0, 4, -8)) if gameplay_camera else false
     var mesh_nodes := get_tree().get_nodes_in_group("visible_city_mesh")
     print("MEGA_CITY_WORLD_READY | player_valid=", is_instance_valid(player),
         " | enemies=", get_tree().get_nodes_in_group("enemies").size(),
         " | camera_found=", gameplay_camera != null,
-        " | camera_current=", active_camera == gameplay_camera,
-        " | web_root_camera_exists=", is_instance_valid(web_camera),
+        " | camera_current=", active_camera != null,
         " | web_root_camera_current=", web_camera.current if is_instance_valid(web_camera) else false,
-        " | active_is_web_root_camera=", active_camera == web_camera,
-        " | web_root_camera_position=", web_camera.global_position if is_instance_valid(web_camera) else Vector3.ZERO,
-        " | web_root_camera_forward=", (-web_camera.global_transform.basis.z).normalized() if is_instance_valid(web_camera) else Vector3.ZERO,
-        " | web_root_camera_frustum_landmark=", web_camera.is_position_in_frustum(static_render_landmark.global_position) if is_instance_valid(web_camera) and is_instance_valid(static_render_landmark) else false,
-        " | camera_position=", gameplay_camera.global_position if gameplay_camera else Vector3.ZERO,
-        " | camera_local_position=", gameplay_camera.position if gameplay_camera else Vector3.ZERO,
-        " | camera_forward=", (-gameplay_camera.global_transform.basis.z).normalized() if gameplay_camera else Vector3.ZERO,
-        " | camera_cull_mask=", gameplay_camera.cull_mask if gameplay_camera else 0,
-        " | landmark_position=", startup_landmark_mesh.global_position if is_instance_valid(startup_landmark_mesh) else Vector3.ZERO,
-        " | landmark_visible=", startup_landmark_mesh.is_visible_in_tree() if is_instance_valid(startup_landmark_mesh) else false,
-        " | landmark_in_frustum=", gameplay_camera.is_position_in_frustum(startup_landmark_mesh.global_position) if gameplay_camera and is_instance_valid(startup_landmark_mesh) else false,
-        " | landmark_mesh_valid=", startup_landmark_mesh.mesh != null if is_instance_valid(startup_landmark_mesh) else false,
-        " | dynamic_surface_count=", startup_landmark_mesh.mesh.get_surface_count() if is_instance_valid(startup_landmark_mesh) and startup_landmark_mesh.mesh else -1,
-        " | dynamic_mesh_aabb=", startup_landmark_mesh.get_aabb() if is_instance_valid(startup_landmark_mesh) else AABB(),
-        " | dynamic_layers=", startup_landmark_mesh.layers if is_instance_valid(startup_landmark_mesh) else 0,
-        " | static_landmark_visible=", static_render_landmark.is_visible_in_tree() if is_instance_valid(static_render_landmark) else false,
-        " | static_landmark_in_frustum=", gameplay_camera.is_position_in_frustum(static_render_landmark.global_position) if gameplay_camera and is_instance_valid(static_render_landmark) else false,
-        " | static_surface_count=", static_render_landmark.mesh.get_surface_count() if is_instance_valid(static_render_landmark) and static_render_landmark.mesh else -1,
-        " | static_mesh_aabb=", static_render_landmark.get_aabb() if is_instance_valid(static_render_landmark) else AABB(),
-        " | static_layers=", static_render_landmark.layers if is_instance_valid(static_render_landmark) else 0,
-        " | renderer=", ProjectSettings.get_setting("rendering/renderer/rendering_method.web", "gl_compatibility"),
-        " | rendered_objects=", visible_objects,
-        " | rendered_primitives=", visible_primitives,
-        " | rendered_draw_calls=", visible_draw_calls,
-        " | scenario_cull_instances=", scene_cull_ids.size(),
-        " | camera_frustum_cull_instances=", frustum_cull_ids.size(),
-        " | server_probe_in_frustum=", server_probe_position_in_frustum,
-        " | viewport_world_valid=", viewport_world != null,
-        " | viewport_world_matches_root=", viewport_world == node_world,
-        " | camera_world_matches_root=", camera_world == node_world,
-        " | scenario_valid=", node_world.scenario.is_valid() if node_world else false,
-        " | landmark_instance_valid=", landmark_instance_rid.is_valid(),
-        " | landmark_mesh_rid_valid=", landmark_mesh_rid.is_valid(),
-        " | server_probe_instance_valid=", server_probe_instance.is_valid(),
-        " | server_probe_mesh_valid=", server_probe_mesh != null and server_probe_mesh.get_rid().is_valid(),
-        " | server_probe_material_valid=", server_probe_material != null and server_probe_material.get_rid().is_valid(),
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
@@ -328,12 +252,8 @@ func _make_city() -> void:
 
 
 func _make_startup_landmark() -> void:
-    # This scene-backed mesh independently checks whether the Web renderer
-    # draws pre-imported mesh resources as well as runtime-created city meshes.
-    static_render_landmark = STATIC_LANDMARK_SCENE.instantiate() as MeshInstance3D
-    add_child(static_render_landmark)
-    # Visible downtown landmark beside the central avenue. It gives the
-    # player a clear near-field reference from the initial spawn camera.
+    # Original downtown transit tower beside the central avenue. It provides
+    # a clear near-field landmark from the initial spawn camera.
     var concrete := _mat(Color(0.43, 0.48, 0.51), 0.82)
     var glass := _mat(Color(0.045, 0.20, 0.29), 0.22, 0.38)
     var trim := _mat(Color(0.12, 0.17, 0.20), 0.62, 0.25)
@@ -370,55 +290,6 @@ func _make_startup_landmark() -> void:
     # A lower annex frames the sidewalk without closing the avenue.
     _box(self, Vector3(7.0, 7.0, 8.0),
         Vector3(10.5, 3.5, -25.0), _mat(Color(0.55, 0.42, 0.30)), true)
-
-func _make_web_render_proof() -> void:
-    if not OS.has_feature("web"):
-        return
-    # Large, unshaded, root-level box placed close to the spawn camera.
-    # This isolates scene visibility from the distant downtown placement.
-    var proof := MeshInstance3D.new()
-    proof.name = "Web_NearField_Render_Proof"
-    var box := BoxMesh.new()
-    box.size = Vector3(6.0, 5.0, 2.0)
-    proof.mesh = box
-    var material := StandardMaterial3D.new()
-    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    material.albedo_color = Color(1.0, 0.12, 0.015, 1.0)
-    material.emission_enabled = true
-    material.emission = Color(0.8, 0.035, 0.0, 1.0)
-    proof.material_override = material
-    proof.position = Vector3(-4.0, 1.8, -1.0)
-    proof.layers = 1
-    add_child(proof)
-
-func _make_server_render_probe() -> void:
-    # Diagnostic: bypass MeshInstance3D's scene-tree registration and attach
-    # one very visible mesh directly to the RenderingServer's active scenario.
-    # If this renders while ordinary nodes do not, the problem is node/scenario
-    # registration; if it does not, the problem is in viewport rendering.
-    server_probe_mesh = BoxMesh.new()
-    server_probe_mesh.size = Vector3(7.0, 7.0, 1.6)
-
-    server_probe_material = StandardMaterial3D.new()
-    server_probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    server_probe_material.albedo_color = Color(0.0, 1.0, 0.2, 1.0)
-    server_probe_material.emission_enabled = true
-    server_probe_material.emission = Color(0.0, 0.75, 0.12, 1.0)
-
-    server_probe_instance = RenderingServer.instance_create()
-    RenderingServer.instance_set_base(server_probe_instance, server_probe_mesh.get_rid())
-    RenderingServer.instance_set_scenario(server_probe_instance, get_world_3d().scenario)
-    RenderingServer.instance_set_transform(
-        server_probe_instance,
-        Transform3D(Basis.IDENTITY, Vector3(0.0, 4.0, -8.0))
-    )
-    RenderingServer.instance_set_layer_mask(server_probe_instance, 1)
-    RenderingServer.instance_set_surface_override_material(
-        server_probe_instance,
-        0,
-        server_probe_material.get_rid()
-    )
-    RenderingServer.instance_set_visible(server_probe_instance, true)
 
 func _make_city_detail() -> void:
     # Three-dimensional combat cover, rooftop machinery and street-level props.
