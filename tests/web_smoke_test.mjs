@@ -82,7 +82,7 @@ try {
       if (r > 145 && r > g * 1.65 && g > b * 1.35) orangeLandmarkPixels++;
     }
   }
-  const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\\d+)/i);
+  const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\d+)/i);
   const cityMeshCount = meshMatch ? Number(meshMatch[1]) : 0;
 
   console.log("WEB_SMOKE_CANVAS", JSON.stringify(dimensions));
