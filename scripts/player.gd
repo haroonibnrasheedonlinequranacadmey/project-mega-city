@@ -34,15 +34,17 @@ func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     pivot = $CameraPivot
     var spring: SpringArm3D = $CameraPivot/SpringArm3D
-    # Exclude the player's own capsule so the third-person camera cannot be
-    # pushed into the character by its collision cast.
+    # Keep the camera at a predictable over-the-shoulder distance. The old
+    # spring collision could retract the camera into the player on Web builds.
+    spring.collision_mask = 0
+    spring.spring_length = 6.5
     spring.add_excluded_object(get_rid())
     var gameplay_camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
     gameplay_camera.near = 0.05
     gameplay_camera.far = 500.0
     gameplay_camera.fov = 72.0
     gameplay_camera.make_current()
-    pivot.rotation.x = deg_to_rad(-9.0)
+    pivot.rotation.x = deg_to_rad(-4.0)
     _build_human()
     _build_first_person_weapon()
     _build_hud()
