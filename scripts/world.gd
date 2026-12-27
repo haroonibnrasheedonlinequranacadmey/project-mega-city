@@ -16,6 +16,7 @@ func _ready() -> void:
     _make_environment()
     _make_city()
     _make_city_detail()
+    _make_enterable_building()
     _make_traffic()
     _make_police()
     _make_drivable_vehicles()
@@ -228,6 +229,76 @@ func _make_city_detail() -> void:
             bollard.material_override = hazard
             bollard.position = p+Vector3(side*1.15,0.45,0)
             add_child(bollard)
+
+
+func _make_enterable_building() -> void:
+    # A fully collision-backed, enterable two-storey police outpost.
+    var base := Vector3(0, 0, 70)
+    var concrete := _mat(Color(0.48,0.49,0.47),0.9)
+    var interior := _mat(Color(0.67,0.65,0.58),0.92)
+    var dark_metal := _mat(Color(0.12,0.15,0.17),0.48,0.35)
+    var glass := _mat(Color(0.035,0.16,0.22),0.18,0.38)
+    var floor_mat := _mat(Color(0.27,0.29,0.28),0.82)
+    var warning := _mat(Color(0.88,0.65,0.12),0.7)
+    var building := Node3D.new()
+    building.name = "Enterable_Police_Outpost"
+    building.position = base
+    add_child(building)
+
+    # Ground floor and perimeter. The south wall is split to leave a real doorway.
+    _box(building,Vector3(14,0.35,12),Vector3(0,0.0,0),floor_mat,true)
+    _box(building,Vector3(14,0.35,12),Vector3(0,6.35,0),concrete,true)
+    _box(building,Vector3(0.35,6.5,12),Vector3(-7,3.25,0),concrete,true)
+    _box(building,Vector3(0.35,6.5,12),Vector3(7,3.25,0),concrete,true)
+    _box(building,Vector3(14,6.5,0.35),Vector3(0,3.25,-6),concrete,true)
+    _box(building,Vector3(5.2,6.5,0.35),Vector3(-4.4,3.25,6),concrete,true)
+    _box(building,Vector3(5.2,6.5,0.35),Vector3(4.4,3.25,6),concrete,true)
+    _box(building,Vector3(3.6,0.22,0.35),Vector3(0,5.0,6),warning,false)
+
+    # Interior partitions create a reception and a side equipment room.
+    _box(building,Vector3(0.22,3.0,5.0),Vector3(-2.2,1.65,-3.0),interior,true)
+    _box(building,Vector3(4.2,3.0,0.22),Vector3(4.8,1.65,1.0),interior,true)
+    _box(building,Vector3(3.8,0.12,0.12),Vector3(0,1.2,5.78),dark_metal,false)
+    _box(building,Vector3(2.2,1.15,0.12),Vector3(0,2.5,5.78),glass,false)
+
+    # Upper floor is split to reserve an open stairwell.
+    _box(building,Vector3(5.0,0.28,11.5),Vector3(-4.35,3.25,0),floor_mat,true)
+    _box(building,Vector3(5.0,0.28,11.5),Vector3(4.35,3.25,0),floor_mat,true)
+    _box(building,Vector3(3.6,0.28,4.0),Vector3(0,3.25,-3.8),floor_mat,true)
+    _box(building,Vector3(0.22,2.8,4.5),Vector3(4.8,4.75,-2.5),interior,true)
+    _box(building,Vector3(4.0,2.8,0.22),Vector3(-4.8,4.75,-2.5),interior,true)
+
+    # Walkable staircase: individually collision-backed steps.
+    for i in range(10):
+        var step_height := 0.34 + float(i)*0.29
+        var step_z := 4.0 - float(i)*0.88
+        _box(building,Vector3(2.2,step_height,0.95),Vector3(0.0,step_height*0.5,step_z),concrete,true)
+    _box(building,Vector3(0.12,2.9,9.0),Vector3(-1.18,1.45,0.0),dark_metal,false)
+    _box(building,Vector3(0.12,2.9,9.0),Vector3(1.18,1.45,0.0),dark_metal,false)
+
+    # Interior desks, lockers, crates and ceiling lights.
+    _box(building,Vector3(2.6,0.16,0.9),Vector3(-4.6,1.05,3.2),dark_metal,true)
+    _box(building,Vector3(0.85,1.8,0.65),Vector3(5.7,1.0,-3.8),dark_metal,true)
+    _box(building,Vector3(0.85,1.8,0.65),Vector3(5.7,1.0,-1.7),dark_metal,true)
+    _box(building,Vector3(1.5,0.85,1.1),Vector3(-4.8,0.6,-4.4),warning,true)
+    for p in [Vector3(-4.5,5.75,0),Vector3(4.5,5.75,0),Vector3(0,5.75,-4.4)]:
+        var lamp := OmniLight3D.new()
+        lamp.position = p
+        lamp.light_color = Color(1.0,0.82,0.58)
+        lamp.light_energy = 1.1
+        lamp.omni_range = 9.0
+        building.add_child(lamp)
+        _mesh_box(building,Vector3(1.1,0.10,0.35),p,dark_metal)
+
+    # External sign and entrance marker.
+    _box(building,Vector3(5.8,1.0,0.18),Vector3(0,6.95,6.15),dark_metal,false)
+    _box(building,Vector3(0.18,1.25,0.22),Vector3(-2.5,6.95,6.2),warning,false)
+    _box(building,Vector3(0.18,1.25,0.22),Vector3(2.5,6.95,6.2),warning,false)
+    var sign_label := Label3D.new()
+    sign_label.text = "MEGA CITY  •  POLICE OUTPOST"
+    sign_label.position = Vector3(0,7.0,6.28)
+    sign_label.font_size =  thirty
+    building.add_child(sign_label)
 
 func _make_street_furniture() -> void:
     var pole_mat := _mat(Color(0.16,0.18,0.19),0.55,0.35)
