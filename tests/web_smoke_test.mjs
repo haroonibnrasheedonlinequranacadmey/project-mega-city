@@ -163,22 +163,20 @@ try {
     }
   }
 
-  // The previous pixel-only check was too weak: a sky gradient and a flat
-  // ground plane produced enough colors to pass even with no visible city.
-  // Require the startup landmark's orange 3D sign in the central game view.
-  let orangeLandmarkPixels = 0;
-  let magentaProbePixels = 0;
-  let greenServerProbePixels = 0;
-  for (let y = Math.floor(png.height * 0.20); y < Math.floor(png.height * 0.86); y += 1) {
-    for (let x = Math.floor(png.width * 0.30); x < Math.floor(png.width * 0.78); x += 1) {
+  // A sky gradient and flat road alone must not pass: check for the
+  // warm/neutral facade colors used by actual city buildings in the upper
+  // part of the frame, away from the HUD and road.
+  let architecturePixels = 0;
+  for (let y = Math.floor(png.height * 0.10); y < Math.floor(png.height * 0.43); y += 1) {
+    for (let x = Math.floor(png.width * 0.10); x < Math.floor(png.width * 0.90); x += 1) {
       const offset = (png.width * y + x) * 4;
       const r = png.data[offset], g = png.data[offset + 1], b = png.data[offset + 2];
-      if (r > 145 && r > g * 1.65 && g > b * 1.35) orangeLandmarkPixels++;
-      if (r > 120 && b > 100 && r > g * 1.5 && b > g * 1.5) magentaProbePixels++;
-      if (g > 145 && g > r * 1.45 && g > b * 1.25) greenServerProbePixels++;
+      const facadeTone = r > 70 && g > 65 && b > 45 && b < 215 &&
+        r >= b * 0.92 && g >= b * 0.82;
+      if (facadeTone) architecturePixels++;
     }
   }
-  const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\d+)/i);
+  const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\\d+)/i);
   const cityMeshCount = meshMatch ? Number(meshMatch[1]) : 0;
 
   console.log("WEB_SMOKE_GL_CONTEXT", JSON.stringify(glInfo));
@@ -188,9 +186,7 @@ try {
   console.log("WEB_SMOKE_PIXELS", JSON.stringify({
     uniqueColors: unique.size,
     neutralScenePixels,
-    orangeLandmarkPixels,
-    magentaProbePixels,
-    greenServerProbePixels,
+    architecturePixels,
     cityMeshCount,
     screenshot: "build/web-smoke.png"
   }));
@@ -198,14 +194,14 @@ try {
   console.log("WEB_SMOKE_WORLD_DIAGNOSTICS", worldReadyMessage);
   if (!worldReady) {
     console.error("Godot did not emit MEGA_CITY_WORLD_READY. Runtime startup is not confirmed.");
-    console.error("Browser messages:", messages.slice(-80).join("\\n"));
+    console.error("Browser messages:", messages.slice(-80).join("\\\\n"));
     throw new Error("3D world did not reach its ready state in the browser.");
   }
   if (cityMeshCount < 150) {
     throw new Error(`World generated too few city meshes (${cityMeshCount}); city scene may not have built.`);
   }
-  if (orangeLandmarkPixels < 100 && greenServerProbePixels < 100) {
-    throw new Error(`No 3D world mesh reached the WebGL frame (orange landmark ${orangeLandmarkPixels}, direct server probe ${greenServerProbePixels} pixels). See build/web-smoke.png.`);
+  if (architecturePixels < 1500) {
+    throw new Error(`No recognizable city facades reached the WebGL frame (${architecturePixels} facade pixels). See build/web-smoke.png.`);
   }
   if (unique.size < 100 || neutralScenePixels < 100) {
     throw new Error("Canvas appears blank; scene pixel check failed.");
