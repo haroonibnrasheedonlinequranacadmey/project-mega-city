@@ -26,6 +26,9 @@ jobs:
           version: 4.3.0
           use-dotnet: false
           include-templates: true
+      - name: Headless runtime smoke test
+        run: |
+          godot --headless --path . --quit-after 8
       - name: Export Godot Web
         run: |
           mkdir -p build/web
