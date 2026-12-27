@@ -247,7 +247,7 @@ func _make_vehicle(color: Color, is_bike := false, police := false) -> Node3D:
                 wheel.position=Vector3(side*1.0,0.43,z)
                 wheel.name="Wheel"
                 vehicle.add_child(wheel)
-        _mesh_box(vehicle,Vector3(0.35,0.18,0.08),Vector3(-0.68,0.78,-2.02),lamp_mat if false else metal)
+        _mesh_box(vehicle,Vector3(0.35,0.18,0.08),Vector3(-0.68,0.78,-2.02),metal)
         _mesh_box(vehicle,Vector3(0.35,0.18,0.08),Vector3(0.68,0.78,-2.02),metal)
         if police:
             var bar := _mesh_box(vehicle,Vector3(0.95,0.16,0.28),Vector3(0,1.82,-0.15),metal)
