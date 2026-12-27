@@ -61,6 +61,7 @@ func _ready() -> void:
     _make_environment()
     _make_city()
     _make_startup_landmark()
+    _make_web_render_proof()
     _make_server_render_probe()
     await get_tree().process_frame
 
@@ -369,6 +370,26 @@ func _make_startup_landmark() -> void:
     # A lower annex frames the sidewalk without closing the avenue.
     _box(self, Vector3(7.0, 7.0, 8.0),
         Vector3(10.5, 3.5, -25.0), _mat(Color(0.55, 0.42, 0.30)), true)
+
+func _make_web_render_proof() -> void:
+    if not OS.has_feature("web"):
+        return
+    # Large, unshaded, root-level box placed close to the spawn camera.
+    # This isolates scene visibility from the distant downtown placement.
+    var proof := MeshInstance3D.new()
+    proof.name = "Web_NearField_Render_Proof"
+    var box := BoxMesh.new()
+    box.size = Vector3(6.0, 5.0, 2.0)
+    proof.mesh = box
+    var material := StandardMaterial3D.new()
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.albedo_color = Color(1.0, 0.12, 0.015, 1.0)
+    material.emission_enabled = true
+    material.emission = Color(0.8, 0.035, 0.0, 1.0)
+    proof.material_override = material
+    proof.position = Vector3(-4.0, 1.8, -1.0)
+    proof.layers = 1
+    add_child(proof)
 
 func _make_server_render_probe() -> void:
     # Diagnostic: bypass MeshInstance3D's scene-tree registration and attach
