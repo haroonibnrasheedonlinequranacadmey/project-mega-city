@@ -25,6 +25,8 @@ var kills := 0
 var match_result_shown := false
 var hud_match: Label
 var weapon_view: Node3D
+var driving_vehicle: Node3D
+var vehicle_speed := 0.0
 
 func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -138,6 +140,8 @@ func _unhandled_input(event: InputEvent) -> void:
         pivot.rotation.x = clamp(pivot.rotation.x, deg_to_rad(-42), deg_to_rad(32))
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
         _toggle_camera()
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+        _toggle_vehicle()
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER and (health <= 0.0 or match_result_shown):
         get_tree().reload_current_scene()
     if event.is_action_pressed("ui_cancel"):
@@ -172,6 +176,9 @@ func _physics_process(delta: float) -> void:
         velocity.y -= gravity * delta
     if Input.is_action_just_pressed("jump") and is_on_floor():
         velocity.y = jump_velocity
+    if is_instance_valid(driving_vehicle):
+        _drive_vehicle(delta)
+        return
     var input_dir := Input.get_vector("move_left","move_right","move_forward","move_back")
     var direction := (transform.basis * Vector3(input_dir.x,0,input_dir.y)).normalized()
     var moving := direction.length() > 0.1
@@ -191,6 +198,49 @@ func _physics_process(delta: float) -> void:
     left_arm.rotation.x = -sin(step_time)*0.38 if moving else 0.0
     right_arm.rotation.x = sin(step_time)*0.38 if moving else 0.0
     move_and_slide()
+
+
+func _toggle_vehicle() -> void:
+    if is_instance_valid(driving_vehicle):
+        var exit_offset := global_transform.basis.x * 2.2
+        global_position = driving_vehicle.global_position + exit_offset
+        driving_vehicle.set_meta("occupied",false)
+        driving_vehicle = null
+        vehicle_speed = 0.0
+        body_visual.visible = is_third_person
+        hud_status.text = "EXITED VEHICLE"
+        _update_hud()
+        return
+    var nearest: Node3D
+    var best := 5.0
+    for candidate in get_tree().get_nodes_in_group("drivable_vehicles"):
+        if not is_instance_valid(candidate) or candidate.get_meta("occupied",false):
+            continue
+        var distance := global_position.distance_to(candidate.global_position)
+        if distance < best:
+            best = distance
+            nearest = candidate
+    if nearest:
+        driving_vehicle = nearest
+        driving_vehicle.set_meta("occupied",true)
+        body_visual.visible = false
+        hud_status.text = "DRIVING  •  WASD STEER  •  E EXIT"
+        _update_hud()
+    else:
+        hud_status.text = "NO VEHICLE NEARBY  •  GET WITHIN 5M"
+
+func _drive_vehicle(delta: float) -> void:
+    if not is_instance_valid(driving_vehicle):
+        return
+    var throttle := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+    var steer := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+    vehicle_speed = move_toward(vehicle_speed, throttle * 19.0, (24.0 if throttle != 0.0 else 12.0) * delta)
+    driving_vehicle.rotate_y(-steer * delta * clampf(absf(vehicle_speed) / 8.0,0.25,1.0))
+    var forward := -driving_vehicle.global_transform.basis.z
+    driving_vehicle.global_position += forward * vehicle_speed * delta
+    global_position = driving_vehicle.global_position + Vector3(0,0.15,0)
+    global_rotation.y = driving_vehicle.global_rotation.y
+    velocity = Vector3.ZERO
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
@@ -229,7 +279,7 @@ func _update_hud() -> void:
     if is_instance_valid(hud_health):
         hud_health.text = "HEALTH  %d" % int(health)
         hud_ammo.text = "RIFLE  %02d / %03d   [R] RELOAD" % [ammo,reserve_ammo]
-        hud_status.text = "WASD MOVE  SHIFT RUN  SPACE JUMP  CLICK FIRE  V CAMERA"
+        hud_status.text = "WASD MOVE  SHIFT RUN  SPACE JUMP  CLICK FIRE  V CAMERA  E VEHICLE"
         hud_match.text = "HOSTILES  8   •   KILLS  %d   •   [E] PICK UP" % kills
 
 func apply_pickup(kind: String) -> void:
@@ -262,7 +312,7 @@ func take_damage(amount: float) -> void:
         set_process_unhandled_input(false)
 
 func _shoot() -> void:
-    if fire_cooldown > 0.0 or health <= 0.0:
+    if fire_cooldown > 0.0 or health <= 0.0 or is_instance_valid(driving_vehicle):
         return
     if ammo <= 0:
         hud_status.text = "NO AMMO  •  Press R to reload"
