@@ -49,6 +49,27 @@ func _ready() -> void:
     _build_human()
     _build_first_person_weapon()
     _build_hud()
+    _build_web_render_probe(gameplay_camera)
+
+func _build_web_render_probe(camera: Camera3D) -> void:
+    # Temporary Web-only diagnostic geometry. It is fixed in camera space so
+    # the Chromium test can distinguish a camera/rendering failure from a
+    # world-placement/culling failure. Removed after WebGL rendering is fixed.
+    if not OS.has_feature("web"):
+        return
+    var probe := MeshInstance3D.new()
+    probe.name = "WebGL_Render_Probe"
+    var probe_mesh := BoxMesh.new()
+    probe_mesh.size = Vector3(5.0, 5.0, 0.8)
+    probe.mesh = probe_mesh
+    var probe_material := StandardMaterial3D.new()
+    probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    probe_material.albedo_color = Color(1.0, 0.02, 0.75)
+    probe_material.emission_enabled = true
+    probe_material.emission = Color(0.65, 0.0, 0.42)
+    probe.material_override = probe_material
+    probe.position = Vector3(-3.0, -0.5, -18.0)
+    camera.add_child(probe)
 
 func _material(color: Color, roughness := 0.8) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
