@@ -82,6 +82,11 @@ func _ready() -> void:
         AABB(Vector3(-100, -5, -100), Vector3(200, 60, 200)),
         get_world_3d().scenario
     )
+    var frustum_cull_ids := RenderingServer.instances_cull_convex(
+        gameplay_camera.get_frustum(),
+        get_world_3d().scenario
+    ) if gameplay_camera else PackedInt64Array()
+    var server_probe_position_in_frustum := gameplay_camera.is_position_in_frustum(Vector3(0, 4, -8)) if gameplay_camera else false
     var mesh_nodes := get_tree().get_nodes_in_group("visible_city_mesh")
     print("MEGA_CITY_WORLD_READY | player_valid=", is_instance_valid(player),
         " | enemies=", get_tree().get_nodes_in_group("enemies").size(),
@@ -108,6 +113,8 @@ func _ready() -> void:
         " | rendered_primitives=", visible_primitives,
         " | rendered_draw_calls=", visible_draw_calls,
         " | scenario_cull_instances=", scene_cull_ids.size(),
+        " | camera_frustum_cull_instances=", frustum_cull_ids.size(),
+        " | server_probe_in_frustum=", server_probe_position_in_frustum,
         " | viewport_world_valid=", viewport_world != null,
         " | viewport_world_matches_root=", viewport_world == node_world,
         " | camera_world_matches_root=", camera_world == node_world,
