@@ -1,107 +1,282 @@
 extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/player.tscn")
+var traffic: Array[Dictionary] = []
+var police_car: Node3D
+var player: CharacterBody3D
+var clock := 0.0
 
 func _ready() -> void:
     _make_environment()
     _make_city()
-    var player = PLAYER_SCENE.instantiate()
-    player.position = Vector3(0, 1.2, 8)
+    _make_traffic()
+    _make_police()
+    player = PLAYER_SCENE.instantiate()
+    player.position = Vector3(0, 0.15, 8)
     add_child(player)
 
+func _process(delta: float) -> void:
+    clock += delta
+    for item in traffic:
+        var vehicle: Node3D = item.node
+        vehicle.position.x += float(item.speed) * delta
+        if vehicle.position.x > 82.0:
+            vehicle.position.x = -82.0
+        if vehicle.position.x < -82.0:
+            vehicle.position.x = 82.0
+        vehicle.rotation.y = float(item.heading)
+        _spin_wheels(vehicle, delta, abs(float(item.speed)))
+    if is_instance_valid(police_car) and is_instance_valid(player):
+        var distance := police_car.global_position.distance_to(player.global_position)
+        if distance < 32.0:
+            var target := player.global_position
+            target.y = police_car.global_position.y
+            var direction := (target - police_car.global_position).normalized()
+            police_car.look_at(target, Vector3.UP)
+            police_car.global_position += direction * min(10.0, 3.0 + (32.0-distance)*0.28) * delta
+        else:
+            police_car.position.x = 52.0 + sin(clock * 0.25) * 7.0
+            police_car.position.z = -43.0
+            police_car.rotation.y = PI / 2.0
+
 func _make_environment() -> void:
-    var env = WorldEnvironment.new()
-    var e = Environment.new()
+    var env := WorldEnvironment.new()
+    var e := Environment.new()
     e.background_mode = Environment.BG_SKY
     e.sky = Sky.new()
-    e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    e.ambient_light_color = Color(0.72, 0.78, 0.88)
-    e.ambient_light_energy = 0.7
+    var sky_mat := ProceduralSkyMaterial.new()
+    sky_mat.sky_top_color = Color(0.10, 0.22, 0.38)
+    sky_mat.sky_horizon_color = Color(0.70, 0.78, 0.83)
+    sky_mat.ground_bottom_color = Color(0.12, 0.15, 0.13)
+    sky_mat.ground_horizon_color = Color(0.48, 0.52, 0.48)
+    e.sky.sky_material = sky_mat
+    e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    e.ambient_light_energy = 0.8
     e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    e.tonemap_exposure = 1.05
+    e.ssr_enabled = false
+    e.ssao_enabled = true
+    e.ssao_radius = 2.0
+    e.ssao_intensity = 1.4
     env.environment = e
     add_child(env)
-    var sun = DirectionalLight3D.new()
+    var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.15
+    sun.light_energy = 1.25
     sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 90.0
     add_child(sun)
 
-func _mat(color: Color) -> StandardMaterial3D:
-    var m = StandardMaterial3D.new()
+func _mat(color: Color, roughness := 0.85, metallic := 0.0) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
     m.albedo_color = color
+    m.roughness = roughness
+    m.metallic = metallic
     return m
 
-func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, collision := true) -> void:
-    var body: Node3D
-    if collision:
-        body = StaticBody3D.new()
-    else:
-        body = MeshInstance3D.new()
-    var mesh = BoxMesh.new()
+func _mesh_box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
+    var mi := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
     mesh.size = size
-    if body is MeshInstance3D:
-        (body as MeshInstance3D).mesh = mesh
-        (body as MeshInstance3D).material_override = material
-    else:
-        var mi = MeshInstance3D.new()
-        mi.mesh = mesh
-        mi.material_override = material
-        body.add_child(mi)
-        var shape = CollisionShape3D.new()
-        var box_shape = BoxShape3D.new()
+    mi.mesh = mesh
+    mi.material_override = material
+    mi.position = pos
+    parent.add_child(mi)
+    return mi
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, collision := true) -> void:
+    if collision:
+        var body := StaticBody3D.new()
+        _mesh_box(body, size, Vector3.ZERO, material)
+        var shape := CollisionShape3D.new()
+        var box_shape := BoxShape3D.new()
         box_shape.size = size
         shape.shape = box_shape
         body.add_child(shape)
-    body.position = pos
-    parent.add_child(body)
+        body.position = pos
+        parent.add_child(body)
+    else:
+        _mesh_box(parent, size, pos, material)
 
 func _make_city() -> void:
-    var ground_mat = _mat(Color(0.20, 0.34, 0.23))
-    var road_mat = _mat(Color(0.12, 0.13, 0.15))
-    var sidewalk_mat = _mat(Color(0.48, 0.49, 0.46))
-    var building_mats = [
-        _mat(Color(0.72, 0.67, 0.57)),
-        _mat(Color(0.57, 0.65, 0.69)),
-        _mat(Color(0.68, 0.58, 0.52)),
-        _mat(Color(0.76, 0.74, 0.66))
-    ]
-    _box(self, Vector3(180, 1, 180), Vector3(0, -0.55, 0), ground_mat)
-    _box(self, Vector3(16, 0.12, 150), Vector3(0, 0.02, 0), road_mat, false)
-    _box(self, Vector3(150, 0.12, 16), Vector3(0, 0.025, 0), road_mat, false)
-    _box(self, Vector3(2.5, 0.18, 150), Vector3(-9.2, 0.08, 0), sidewalk_mat, false)
-    _box(self, Vector3(2.5, 0.18, 150), Vector3(9.2, 0.08, 0), sidewalk_mat, false)
-    _box(self, Vector3(150, 0.18, 2.5), Vector3(0, 0.08, -9.2), sidewalk_mat, false)
-    _box(self, Vector3(150, 0.18, 2.5), Vector3(0, 0.08, 9.2), sidewalk_mat, false)
-
-    var line_mat = _mat(Color(0.92, 0.83, 0.48))
-    for z in range(-70, 71, 12):
-        _box(self, Vector3(0.22, 0.025, 5), Vector3(0, 0.10, z), line_mat, false)
-    for x in range(-70, 71, 12):
-        _box(self, Vector3(5, 0.025, 0.22), Vector3(x, 0.10, 0), line_mat, false)
-
-    var rng = RandomNumberGenerator.new()
+    var ground := _mat(Color(0.19, 0.25, 0.19))
+    var asphalt := _mat(Color(0.075, 0.085, 0.095), 0.98)
+    var curb := _mat(Color(0.42, 0.43, 0.40))
+    var concrete := _mat(Color(0.56, 0.55, 0.50))
+    var lane := _mat(Color(0.92, 0.82, 0.50), 0.65)
+    var white := _mat(Color(0.86, 0.87, 0.82), 0.65)
+    _box(self, Vector3(190, 1, 190), Vector3(0, -0.58, 0), ground)
+    _box(self, Vector3(18, 0.14, 180), Vector3(0, 0.02, 0), asphalt, false)
+    _box(self, Vector3(180, 0.14, 18), Vector3(0, 0.025, 0), asphalt, false)
+    for side in [-1, 1]:
+        _box(self, Vector3(2.4, 0.22, 180), Vector3(side*10.2, 0.08, 0), curb, false)
+        _box(self, Vector3(180, 0.22, 2.4), Vector3(0, 0.08, side*10.2), curb, false)
+        _box(self, Vector3(1.0, 0.08, 180), Vector3(side*11.9, 0.02, 0), concrete, false)
+        _box(self, Vector3(180, 0.08, 1.0), Vector3(0, 0.02, side*11.9), concrete, false)
+    for z in range(-82, 83, 12):
+        _box(self, Vector3(0.18, 0.025, 5.2), Vector3(0, 0.105, z), lane, false)
+    for x in range(-82, 83, 12):
+        _box(self, Vector3(5.2, 0.025, 0.18), Vector3(x, 0.11, 0), lane, false)
+    for side in [-1, 1]:
+        for i in range(5):
+            _box(self, Vector3(0.13, 0.025, 1.0), Vector3(side*4.5, 0.12, -2.4+i*1.2), white, false)
+            _box(self, Vector3(1.0, 0.025, 0.13), Vector3(-2.4+i*1.2, 0.12, side*4.5), white, false)
+    var rng := RandomNumberGenerator.new()
     rng.seed = 20261227
-    for x in [-1, 1]:
-        for z in [-1, 1]:
+    var facades = [
+        _mat(Color(0.62,0.53,0.43)), _mat(Color(0.48,0.55,0.57)),
+        _mat(Color(0.69,0.65,0.55)), _mat(Color(0.48,0.43,0.39)),
+        _mat(Color(0.72,0.69,0.60)), _mat(Color(0.40,0.48,0.48))
+    ]
+    var glass := _mat(Color(0.055,0.13,0.19), 0.18, 0.45)
+    var trim := _mat(Color(0.20,0.22,0.22), 0.6, 0.15)
+    for sx in [-1, 1]:
+        for sz in [-1, 1]:
             for i in range(3):
                 for j in range(3):
-                    var bx = x * (20.0 + i * 15.0)
-                    var bz = z * (20.0 + j * 15.0)
-                    var h = rng.randf_range(7.0, 18.0)
-                    var w = rng.randf_range(8.0, 12.0)
-                    var d = rng.randf_range(8.0, 12.0)
-                    var mat = building_mats[rng.randi_range(0, building_mats.size()-1)]
-                    _box(self, Vector3(w, h, d), Vector3(bx, h/2.0, bz), mat)
-                    _box(self, Vector3(1.8, 2.8, 0.12), Vector3(bx, 1.4, bz + d/2.0 + 0.07), _mat(Color(0.16,0.20,0.23)), false)
+                    var bx := sx * (22.0 + i*18.0)
+                    var bz := sz * (22.0 + j*18.0)
+                    var h := rng.randf_range(9.0, 23.0)
+                    var w := rng.randf_range(10.0, 14.0)
+                    var d := rng.randf_range(10.0, 14.0)
+                    var building := StaticBody3D.new()
+                    _mesh_box(building, Vector3(w,h,d), Vector3(0,h/2.0,0), facades[rng.randi_range(0,facades.size()-1)])
+                    var collision := CollisionShape3D.new()
+                    var shape := BoxShape3D.new()
+                    shape.size = Vector3(w,h,d)
+                    collision.shape = shape
+                    collision.position.y = h/2.0
+                    building.add_child(collision)
+                    building.position = Vector3(bx,0,bz)
+                    add_child(building)
+                    for floor in range(1, int(h/3.2)):
+                        for col in range(2):
+                            var wx := -w*0.27 + col*w*0.54
+                            _mesh_box(building, Vector3(1.55,1.15,0.09), Vector3(wx, floor*2.8, d/2.0+0.055), glass)
+                            _mesh_box(building, Vector3(1.7,0.10,0.13), Vector3(wx, floor*2.8-0.62, d/2.12), trim)
+                            _mesh_box(building, Vector3(0.09,1.3,0.12), Vector3(wx-0.83, floor*2.8, d/2.12), trim)
+                    _mesh_box(building, Vector3(w+0.35,0.22,d+0.35), Vector3(0,h+0.11,0), trim)
+                    _mesh_box(building, Vector3(2.8,2.5,0.14), Vector3(0,1.35,d/2.0+0.08), glass)
+                    _mesh_box(building, Vector3(3.1,0.18,0.25), Vector3(0,2.7,d/2.0+0.1), lane)
+    _make_street_furniture()
+    _make_trees()
 
+func _make_street_furniture() -> void:
+    var pole_mat := _mat(Color(0.16,0.18,0.19),0.55,0.35)
+    var lamp_mat := _mat(Color(1.0,0.82,0.48),0.3)
     for i in range(12):
-        var tx = -65.0 + i * 11.5
-        _box(self, Vector3(0.7, 3.2, 0.7), Vector3(tx, 1.6, -68), _mat(Color(0.30,0.20,0.12)))
-        var crown = MeshInstance3D.new()
-        var mesh = SphereMesh.new()
-        mesh.radius = 2.1
-        mesh.height = 4.2
-        crown.mesh = mesh
-        crown.material_override = _mat(Color(0.12,0.38,0.18))
-        crown.position = Vector3(tx, 4.2, -68)
-        add_child(crown)
+        var z := -72.0 + i*13.0
+        for side in [-1,1]:
+            var pole := Node3D.new()
+            pole.position = Vector3(side*13.2,0,z)
+            add_child(pole)
+            _mesh_box(pole,Vector3(0.16,6.0,0.16),Vector3(0,3,0),pole_mat)
+            _mesh_box(pole,Vector3(1.7,0.13,0.16),Vector3(-side*0.75,5.9,0),pole_mat)
+            _mesh_box(pole,Vector3(0.55,0.12,0.35),Vector3(-side*1.45,5.82,0),lamp_mat)
+    var sign_mat := _mat(Color(0.04,0.28,0.34),0.45)
+    for p in [Vector3(14,0,-14),Vector3(-14,0,14),Vector3(14,0,14),Vector3(-14,0,-14)]:
+        _box(self,Vector3(0.12,3.4,0.12),p+Vector3(0,1.7,0),pole_mat,false)
+        _box(self,Vector3(2.2,0.85,0.12),p+Vector3(0,3.0,0),sign_mat,false)
+
+func _make_trees() -> void:
+    var trunk := _mat(Color(0.24,0.14,0.08))
+    var leaves := _mat(Color(0.10,0.28,0.13))
+    for i in range(12):
+        var x := -68.0+i*12.3
+        for z in [-15.0,15.0]:
+            var tree := Node3D.new()
+            tree.position = Vector3(x,0,z)
+            add_child(tree)
+            var t := MeshInstance3D.new()
+            var tm := CylinderMesh.new()
+            tm.top_radius = 0.22
+            tm.bottom_radius = 0.34
+            tm.height = 3.0
+            t.mesh = tm
+            t.material_override = trunk
+            t.position.y = 1.5
+            tree.add_child(t)
+            var crown := MeshInstance3D.new()
+            var sm := SphereMesh.new()
+            sm.radius = 2.1
+            sm.height = 4.0
+            crown.mesh = sm
+            crown.material_override = leaves
+            crown.position.y = 4.0
+            tree.add_child(crown)
+
+func _make_vehicle(color: Color, is_bike := false, police := false) -> Node3D:
+    var vehicle := Node3D.new()
+    var paint := _mat(color,0.28,0.5)
+    var rubber := _mat(Color(0.025,0.027,0.03),0.95)
+    var window := _mat(Color(0.035,0.10,0.15),0.12,0.35)
+    var metal := _mat(Color(0.52,0.55,0.56),0.25,0.75)
+    if is_bike:
+        _mesh_box(vehicle,Vector3(0.48,0.42,1.65),Vector3(0,0.92,0),paint)
+        _mesh_box(vehicle,Vector3(0.40,0.32,0.52),Vector3(0,1.25,-0.18),metal)
+        for z in [-0.72,0.72]:
+            var wheel := MeshInstance3D.new()
+            var wm := CylinderMesh.new()
+            wm.top_radius=0.43
+            wm.bottom_radius=0.43
+            wm.height=0.16
+            wheel.mesh=wm
+            wheel.material_override=rubber
+            wheel.rotation_degrees.z=90
+            wheel.position=Vector3(0,0.48,z)
+            wheel.name="Wheel"
+            vehicle.add_child(wheel)
+        _mesh_box(vehicle,Vector3(0.08,0.85,0.08),Vector3(0,1.45,0.58),metal)
+        _mesh_box(vehicle,Vector3(0.75,0.08,0.10),Vector3(0,1.75,0.58),metal)
+    else:
+        _mesh_box(vehicle,Vector3(2.05,0.72,4.0),Vector3(0,0.72,0),paint)
+        _mesh_box(vehicle,Vector3(1.72,0.72,2.0),Vector3(0,1.40,-0.18),paint)
+        _mesh_box(vehicle,Vector3(1.60,0.52,0.08),Vector3(0,1.43,-1.20),window)
+        _mesh_box(vehicle,Vector3(1.60,0.52,0.08),Vector3(0,1.43,0.84),window)
+        for side in [-1,1]:
+            _mesh_box(vehicle,Vector3(0.08,0.48,1.72),Vector3(side*0.88,1.42,-0.18),window)
+            for z in [-1.28,1.28]:
+                var wheel := MeshInstance3D.new()
+                var wm := CylinderMesh.new()
+                wm.top_radius=0.43
+                wm.bottom_radius=0.43
+                wm.height=0.24
+                wheel.mesh=wm
+                wheel.material_override=rubber
+                wheel.rotation_degrees.z=90
+                wheel.position=Vector3(side*1.0,0.43,z)
+                wheel.name="Wheel"
+                vehicle.add_child(wheel)
+        _mesh_box(vehicle,Vector3(0.35,0.18,0.08),Vector3(-0.68,0.78,-2.02),lamp_mat if false else metal)
+        _mesh_box(vehicle,Vector3(0.35,0.18,0.08),Vector3(0.68,0.78,-2.02),metal)
+        if police:
+            var bar := _mesh_box(vehicle,Vector3(0.95,0.16,0.28),Vector3(0,1.82,-0.15),metal)
+            var red := _mat(Color(0.95,0.025,0.02),0.25)
+            var blue := _mat(Color(0.02,0.12,0.95),0.25)
+            _mesh_box(vehicle,Vector3(0.42,0.16,0.30),Vector3(-0.25,1.84,-0.15),red)
+            _mesh_box(vehicle,Vector3(0.42,0.16,0.30),Vector3(0.25,1.84,-0.15),blue)
+            _mesh_box(vehicle,Vector3(0.9,0.72,0.06),Vector3(0,1.4,1.02),metal)
+    return vehicle
+
+func _make_traffic() -> void:
+    var colors = [Color(0.72,0.12,0.08),Color(0.08,0.25,0.65),Color(0.76,0.70,0.52),Color(0.12,0.14,0.16),Color(0.12,0.48,0.28)]
+    for i in range(5):
+        var car := _make_vehicle(colors[i])
+        car.position = Vector3(-55.0+i*25.0,0.0,2.2)
+        add_child(car)
+        traffic.append({"node":car,"speed":7.0+i*0.8,"heading":0.0})
+    for i in range(4):
+        var bike := _make_vehicle(Color(0.10,0.10,0.12) if i%2==0 else Color(0.65,0.10,0.06),true)
+        bike.position = Vector3(65.0-i*30.0,0.0,-2.0)
+        add_child(bike)
+        traffic.append({"node":bike,"speed":-10.0-i,"heading":PI})
+
+func _make_police() -> void:
+    police_car = _make_vehicle(Color(0.88,0.89,0.91),false,true)
+    police_car.position = Vector3(52,0,-43)
+    police_car.rotation.y = PI/2.0
+    add_child(police_car)
+
+func _spin_wheels(vehicle: Node3D, delta: float, speed: float) -> void:
+    for wheel in vehicle.find_children("Wheel","MeshInstance3D",true,false):
+        wheel.rotate_object_local(Vector3(0,0,1),delta*speed*1.8)
