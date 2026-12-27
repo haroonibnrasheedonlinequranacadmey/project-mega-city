@@ -127,6 +127,7 @@ func _mesh_box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) 
     mi.mesh = mesh
     mi.material_override = material
     mi.position = pos
+    mi.add_to_group("visible_city_mesh")
     parent.add_child(mi)
     return mi
 
