@@ -13,19 +13,32 @@ var safe_zone_ring: MeshInstance3D
 var match_finished := false
 
 func _ready() -> void:
-    _make_environment()
-    _make_city()
-    _make_city_detail()
-    _make_enterable_building()
-    _make_traffic()
-    _make_police()
-    _make_drivable_vehicles()
+    # Stage startup across rendered frames so the browser does not stall on
+    # one large scene-construction burst (especially integrated GPUs).
     player = PLAYER_SCENE.instantiate()
     player.position = Vector3(0, 0.15, 8)
     add_child(player)
+    await get_tree().process_frame
+
+    _make_environment()
+    _make_city()
+    await get_tree().process_frame
+
+    _make_city_detail()
+    _make_enterable_building()
+    await get_tree().process_frame
+
+    _make_traffic()
+    _make_police()
+    _make_drivable_vehicles()
     _spawn_bots()
     _spawn_loot()
     _create_safe_zone()
+
+    # Reassert the gameplay camera after the world is fully assembled.
+    var gameplay_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+    if gameplay_camera:
+        gameplay_camera.make_current()
 
 func _process(delta: float) -> void:
     clock += delta
@@ -75,15 +88,16 @@ func _make_environment() -> void:
     e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     e.tonemap_exposure = 1.05
     e.ssr_enabled = false
-    e.ssao_enabled = true
-    e.ssao_radius = 2.0
-    e.ssao_intensity = 1.4
+    # SSAO is expensive on Intel UHD and unnecessary for the playable prototype.
+    e.ssao_enabled = false
+    e.ssr_enabled = false
     env.environment = e
     add_child(env)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
     sun.light_energy = 1.25
-    sun.shadow_enabled = true
+    # Disable real-time shadows for stable WebGL performance on low-end laptops.
+    sun.shadow_enabled = false
     sun.directional_shadow_max_distance = 90.0
     add_child(sun)
 
