@@ -45,6 +45,20 @@ try {
   await page.waitForTimeout(8000);
 
   const canvas = page.locator("canvas").first();
+  const glInfo = await canvas.evaluate(element => {
+    const gl = element.getContext("webgl2") || element.getContext("webgl");
+    if (!gl) return { available: false };
+    const debug = gl.getExtension("WEBGL_debug_renderer_info");
+    return {
+      available: true,
+      version: gl.getParameter(gl.VERSION),
+      shadingLanguage: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+      renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : "unavailable",
+      vendor: debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : "unavailable",
+      drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      glError: gl.getError()
+    };
+  });
   const dimensions = await canvas.evaluate(element => ({
     width: element.width,
     height: element.height,
@@ -87,6 +101,9 @@ try {
   const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\d+)/i);
   const cityMeshCount = meshMatch ? Number(meshMatch[1]) : 0;
 
+  console.log("WEB_SMOKE_GL_CONTEXT", JSON.stringify(glInfo));
+  console.log("WEB_SMOKE_BROWSER_ERRORS", JSON.stringify(errors));
+  console.log("WEB_SMOKE_BROWSER_MESSAGES", JSON.stringify(messages.slice(-100)));
   console.log("WEB_SMOKE_CANVAS", JSON.stringify(dimensions));
   console.log("WEB_SMOKE_PIXELS", JSON.stringify({
     uniqueColors: unique.size,
