@@ -187,8 +187,11 @@ func _make_environment() -> void:
         e.ambient_light_color = Color(0.68, 0.70, 0.72)
         e.ambient_light_energy = 0.85
         e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-    env.environment = e
-    add_child(env)
+    if not OS.has_feature("web"):
+        env.environment = e
+        add_child(env)
+    # On the Web path, skip WorldEnvironment entirely while isolating the
+    # renderer issue; keep the directional light and all original geometry.
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
     sun.light_energy = 1.25
