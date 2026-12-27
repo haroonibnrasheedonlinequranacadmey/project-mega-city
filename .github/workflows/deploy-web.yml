@@ -46,6 +46,26 @@ jobs:
             exit 1
           fi
           test -s build/web/index.html
+      - name: Validate isolated minimal Godot 3D project
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path tests/render_probe --quit-after 5 2>&1 | tee /tmp/godot-render-probe.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" /tmp/godot-render-probe.log; then
+            echo "Minimal renderer probe project failed to load."
+            exit 1
+          fi
+      - name: Export isolated minimal Godot Web renderer probe
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build/web/render-probe
+          godot --headless --path tests/render_probe --export-release "Web" "$PWD/build/web/render-probe/index.html" 2>&1 | tee /tmp/godot-render-probe-export.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" /tmp/godot-render-probe-export.log; then
+            echo "Minimal renderer probe Web export failed."
+            exit 1
+          fi
+          test -s build/web/render-probe/index.html
       - name: Install Chromium browser test dependencies
         run: |
           npm install --no-save playwright pngjs
@@ -60,6 +80,9 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:4173/index.html >/dev/null
+          curl --fail --silent http://127.0.0.1:4173/render-probe/index.html >/dev/null
+      - name: Verify isolated Godot 3D rendering in Chromium
+        run: node tests/render_probe_smoke.mjs
       - name: Verify actual Godot WebGL scene in Chromium
         run: node tests/web_smoke_test.mjs
       - name: Upload browser screenshot for inspection
@@ -67,7 +90,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mega-city-browser-smoke
-          path: build/web-smoke.png
+          path: |
+            build/web-smoke.png
+            build/renderer-probe.png
           if-no-files-found: ignore
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
