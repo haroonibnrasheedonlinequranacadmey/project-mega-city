@@ -25,6 +25,7 @@ func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     pivot = $CameraPivot
     _build_human()
+    _build_hud()
 
 func _material(color: Color, roughness := 0.8) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
