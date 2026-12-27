@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/player.tscn")
 const BOT_SCRIPT = preload("res://scripts/bot.gd")
+const STATIC_LANDMARK_SCENE = preload("res://scenes/downtown_landmark.tscn")
 var traffic: Array[Dictionary] = []
 var police_car: Node3D
 var player: CharacterBody3D
@@ -217,6 +218,9 @@ func _make_city() -> void:
 
 
 func _make_startup_landmark() -> void:
+    # This scene-backed mesh independently checks whether the Web renderer
+    # draws pre-imported mesh resources as well as runtime-created city meshes.
+    add_child(STATIC_LANDMARK_SCENE.instantiate())
     # Visible downtown landmark beside the central avenue. It gives the
     # player a clear near-field reference from the initial spawn camera.
     var concrete := _mat(Color(0.43, 0.48, 0.51), 0.82)
