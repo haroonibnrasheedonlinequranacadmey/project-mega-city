@@ -20,6 +20,7 @@ var fire_cooldown := 0.0
 var hud_health: Label
 var hud_ammo: Label
 var hud_status: Label
+var is_third_person := true
 
 func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -101,10 +102,25 @@ func _unhandled_input(event: InputEvent) -> void:
         rotate_y(-event.relative.x * mouse_sensitivity)
         pivot.rotate_x(-event.relative.y * mouse_sensitivity)
         pivot.rotation.x = clamp(pivot.rotation.x, deg_to_rad(-42), deg_to_rad(32))
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
+        _toggle_camera()
     if event.is_action_pressed("ui_cancel"):
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     if event is InputEventMouseButton and event.pressed:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _toggle_camera() -> void:
+    is_third_person = not is_third_person
+    var spring: SpringArm3D = $CameraPivot/SpringArm3D
+    if is_third_person:
+        $CameraPivot.position.y = 1.55
+        spring.spring_length = 5.0
+        body_visual.visible = true
+    else:
+        $CameraPivot.position.y = 1.62
+        spring.spring_length = 0.12
+        body_visual.visible = false
+    _update_hud()
 
 func _physics_process(delta: float) -> void:
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
@@ -170,7 +186,7 @@ func _update_hud() -> void:
     if is_instance_valid(hud_health):
         hud_health.text = "HEALTH  %d" % int(health)
         hud_ammo.text = "RIFLE  %02d / %03d   [R] RELOAD" % [ammo,reserve_ammo]
-        hud_status.text = "SURVIVE  •  [WASD] MOVE  [SHIFT] RUN  [SPACE] JUMP  [CLICK] FIRE"
+        hud_status.text = "SURVIVE  •  WASD MOVE  SHIFT RUN  SPACE JUMP  CLICK FIRE  V CAMERA"
 
 func take_damage(amount: float) -> void:
     health = maxf(0.0, health - amount)
