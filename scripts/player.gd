@@ -31,6 +31,10 @@ var vehicle_speed := 0.0
 func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     pivot = $CameraPivot
+    # Explicitly activate the gameplay camera after the player is instanced.
+    var gameplay_camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+    gameplay_camera.make_current()
+    pivot.rotation.x = deg_to_rad(-9.0)
     _build_human()
     _build_first_person_weapon()
     _build_hud()
