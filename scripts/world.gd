@@ -66,7 +66,7 @@ func _ready() -> void:
         " | static_surface_count=", static_render_landmark.mesh.get_surface_count() if is_instance_valid(static_render_landmark) and static_render_landmark.mesh else -1,
         " | static_mesh_aabb=", static_render_landmark.get_aabb() if is_instance_valid(static_render_landmark) else AABB(),
         " | static_layers=", static_render_landmark.layers if is_instance_valid(static_render_landmark) else 0,
-        " | renderer=", RenderingServer.get_current_rendering_method(),
+        " | renderer=", ProjectSettings.get_setting("rendering/renderer/rendering_method.web", "gl_compatibility"),
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
