@@ -11,6 +11,7 @@ var safe_zone_clock := 0.0
 var zone_damage_clock := 0.0
 var safe_zone_ring: MeshInstance3D
 var match_finished := false
+var startup_landmark_mesh: MeshInstance3D
 
 func _ready() -> void:
     # Stage startup across rendered frames so the browser does not stall on
@@ -50,6 +51,11 @@ func _ready() -> void:
         " | camera_position=", gameplay_camera.global_position if gameplay_camera else Vector3.ZERO,
         " | camera_local_position=", gameplay_camera.position if gameplay_camera else Vector3.ZERO,
         " | camera_forward=", (-gameplay_camera.global_transform.basis.z).normalized() if gameplay_camera else Vector3.ZERO,
+        " | camera_cull_mask=", gameplay_camera.cull_mask if gameplay_camera else 0,
+        " | landmark_position=", startup_landmark_mesh.global_position if is_instance_valid(startup_landmark_mesh) else Vector3.ZERO,
+        " | landmark_visible=", startup_landmark_mesh.is_visible_in_tree() if is_instance_valid(startup_landmark_mesh) else false,
+        " | landmark_in_frustum=", gameplay_camera.is_position_in_frustum(startup_landmark_mesh.global_position) if gameplay_camera and is_instance_valid(startup_landmark_mesh) else false,
+        " | landmark_mesh_valid=", startup_landmark_mesh.mesh != null if is_instance_valid(startup_landmark_mesh) else false,
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
@@ -248,7 +254,7 @@ func _make_startup_landmark() -> void:
 
     _mesh_box(landmark, Vector3(13.8, 0.55, 9.8),
         Vector3(0, 18.25, 0), trim)
-    _mesh_box(landmark, Vector3(3.2, 2.0, 0.18),
+    startup_landmark_mesh = _mesh_box(landmark, Vector3(3.2, 2.0, 0.18),
         Vector3(0, 15.8, 4.63), sign_material)
 
     # A lower annex frames the sidewalk without closing the avenue.
