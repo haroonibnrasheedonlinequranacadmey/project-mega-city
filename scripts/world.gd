@@ -355,19 +355,14 @@ func _make_startup_landmark() -> void:
     collision.position.y = 9.0
     landmark.add_child(collision)
 
-    # Repeated full-height windows and clear horizontal floor divisions.
-    for floor_index in range(1, 6):
-        var y := float(floor_index) * 2.8
-        for side in [-1, 1]:
-            _mesh_box(landmark, Vector3(3.5, 1.65, 0.10),
-                Vector3(float(side) * 3.6, y, 4.56), glass)
-            _mesh_box(landmark, Vector3(3.7, 0.10, 0.14),
-                Vector3(float(side) * 3.6, y - 0.91, 4.59), trim)
-        _mesh_box(landmark, Vector3(12.9, 0.12, 9.1),
-            Vector3(0, y - 1.38, 0), trim)
-
+    # A single broad glass facade plus a few simple structural bands.
+    # Avoid per-window mesh nodes in the Web build.
+    _mesh_box(landmark, Vector3(9.0, 13.0, 0.10),
+        Vector3(0, 9.6, 4.56), glass)
     _mesh_box(landmark, Vector3(13.8, 0.55, 9.8),
         Vector3(0, 18.25, 0), trim)
+    _mesh_box(landmark, Vector3(13.4, 0.16, 9.3),
+        Vector3(0, 3.5, 0), trim)
     startup_landmark_mesh = _mesh_box(landmark, Vector3(3.2, 2.0, 0.18),
         Vector3(0, 15.8, 4.63), sign_material)
 
