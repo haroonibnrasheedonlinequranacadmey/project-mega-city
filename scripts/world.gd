@@ -264,7 +264,7 @@ func _make_enterable_building() -> void:
     # Upper floor is split to reserve an open stairwell.
     _box(building,Vector3(5.0,0.28,11.5),Vector3(-4.35,3.25,0),floor_mat,true)
     _box(building,Vector3(5.0,0.28,11.5),Vector3(4.35,3.25,0),floor_mat,true)
-    _box(building,Vector3(3.6,0.28,4.0),Vector3(0,3.25,-3.8),floor_mat,true)
+    _box(building,Vector3(3.6,0.28,1.3),Vector3(0,3.25,-5.15),floor_mat,true)
     _box(building,Vector3(0.22,2.8,4.5),Vector3(4.8,4.75,-2.5),interior,true)
     _box(building,Vector3(4.0,2.8,0.22),Vector3(-4.8,4.75,-2.5),interior,true)
 
