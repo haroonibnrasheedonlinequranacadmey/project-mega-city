@@ -178,6 +178,15 @@ func _make_environment() -> void:
     # SSAO is expensive on Intel UHD and unnecessary for the playable prototype.
     e.ssao_enabled = false
     e.ssr_enabled = false
+    if OS.has_feature("web"):
+        # A/B diagnostic: remove the ProceduralSky shader from the Web path.
+        # If geometry reappears, the sky pass was interfering with 3D draws.
+        e.background_mode = Environment.BG_COLOR
+        e.background_color = Color(0.42, 0.62, 0.78)
+        e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        e.ambient_light_color = Color(0.68, 0.70, 0.72)
+        e.ambient_light_energy = 0.85
+        e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
     env.environment = e
     add_child(env)
     var sun := DirectionalLight3D.new()
