@@ -168,8 +168,8 @@ func _make_city() -> void:
         for sz in [-1, 1]:
             for i in range(3):
                 for j in range(3):
-                    var bx := sx * (22.0 + i*18.0)
-                    var bz := sz * (22.0 + j*18.0)
+                    var bx: float = float(sx) * (22.0 + float(i) * 18.0)
+                    var bz: float = float(sz) * (22.0 + float(j) * 18.0)
                     var h := rng.randf_range(9.0, 23.0)
                     var w := rng.randf_range(10.0, 14.0)
                     var d := rng.randf_range(10.0, 14.0)
@@ -218,8 +218,8 @@ func _make_city_detail() -> void:
         for sz in [-1,1]:
             for i in range(3):
                 for j in range(3):
-                    var bx := sx*(22.0+i*18.0)
-                    var bz := sz*(22.0+j*18.0)
+                    var bx: float = float(sx) * (22.0 + float(i) * 18.0)
+                    var bz: float = float(sz) * (22.0 + float(j) * 18.0)
                     var roof_h := 12.0 + float((i*7+j*5)%11)
                     var unit := Node3D.new()
                     unit.position = Vector3(bx,roof_h+0.35,bz)
