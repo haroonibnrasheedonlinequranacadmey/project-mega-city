@@ -21,11 +21,15 @@ func _ready() -> void:
     player.position = Vector3(0, 0.15, 8)
     add_child(player)
     _spawn_bots()
+    _spawn_loot()
     _create_safe_zone()
 
 func _process(delta: float) -> void:
     clock += delta
     _update_safe_zone(delta)
+    _collect_loot()
+    if is_instance_valid(player) and player.has_method("set_match_info"):
+        player.set_match_info(get_tree().get_nodes_in_group("enemies").size())
     if not match_finished and is_instance_valid(player) and get_tree().get_nodes_in_group("enemies").is_empty():
         match_finished = true
         if player.has_method("show_match_result"):
@@ -301,6 +305,8 @@ func _spawn_bots() -> void:
         var bot := CharacterBody3D.new()
         bot.set_script(BOT_SCRIPT)
         bot.set("target", player)
+        if bot.has_signal("defeated"):
+            bot.connect("defeated", Callable(player, "register_kill"))
         var angle := TAU * float(i) / 8.0
         var radius := rng.randf_range(25.0,48.0)
         bot.position = Vector3(cos(angle)*radius,0.1,sin(angle)*radius)
@@ -346,3 +352,55 @@ func _update_safe_zone(delta: float) -> void:
         var enemy_distance := Vector2(enemy.global_position.x, enemy.global_position.z).length()
         if enemy_distance > safe_radius and enemy.has_method("take_damage"):
             enemy.take_damage(5.0)
+
+func _spawn_loot() -> void:
+    var spots := [
+        {"kind":"medkit","pos":Vector3(5,0.25,17)},
+        {"kind":"ammo","pos":Vector3(-7,0.25,20)},
+        {"kind":"ammo","pos":Vector3(17,0.25,-7)},
+        {"kind":"medkit","pos":Vector3(-18,0.25,5)},
+        {"kind":"ammo","pos":Vector3(28,0.25,12)},
+        {"kind":"medkit","pos":Vector3(-30,0.25,-12)},
+        {"kind":"ammo","pos":Vector3(12,0.25,-30)},
+        {"kind":"medkit","pos":Vector3(-12,0.25,32)}
+    ]
+    for item in spots:
+        var pickup := Node3D.new()
+        pickup.name = "Pickup_" + str(item.kind)
+        pickup.position = item.pos
+        pickup.set_meta("kind", item.kind)
+        pickup.add_to_group("loot")
+        var mesh_node := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(0.8,0.65,0.8) if item.kind == "medkit" else Vector3(0.7,0.45,0.7)
+        mesh_node.mesh = mesh
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.12,0.82,0.28) if item.kind == "medkit" else Color(0.88,0.62,0.12)
+        material.metallic = 0.12
+        material.roughness = 0.38
+        material.emission_enabled = true
+        material.emission = material.albedo_color * 0.22
+        mesh_node.material_override = material
+        pickup.add_child(mesh_node)
+        var marker := MeshInstance3D.new()
+        var marker_mesh := BoxMesh.new()
+        marker_mesh.size = Vector3(0.12,0.72,0.12) if item.kind == "medkit" else Vector3(0.12,0.12,0.12)
+        marker.mesh = marker_mesh
+        var marker_mat := StandardMaterial3D.new()
+        marker_mat.albedo_color = Color.WHITE
+        marker.material_override = marker_mat
+        pickup.add_child(marker)
+        add_child(pickup)
+
+func _collect_loot() -> void:
+    if not is_instance_valid(player) or not player.has_method("apply_pickup"):
+        return
+    for pickup in get_tree().get_nodes_in_group("loot"):
+        if not is_instance_valid(pickup):
+            continue
+        if player.global_position.distance_to(pickup.global_position) <= 2.4:
+            var kind := str(pickup.get_meta("kind", ""))
+            if kind == "medkit" and player.health >= 100.0:
+                continue
+            player.apply_pickup(kind)
+            pickup.queue_free()
