@@ -43,6 +43,7 @@ func _ready() -> void:
     gameplay_camera.near = 0.05
     gameplay_camera.far = 500.0
     gameplay_camera.fov = 72.0
+    gameplay_camera.cull_mask = 0xFFFFFFFF
     gameplay_camera.make_current()
     pivot.rotation.x = deg_to_rad(-4.0)
     _build_human()
