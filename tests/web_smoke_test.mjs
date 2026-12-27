@@ -22,6 +22,35 @@ try {
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1
   });
+  // Instrument WebGL before Godot initializes its context.
+  await page.addInitScript(() => {
+    const diag = { drawArrays: 0, drawElements: 0, drawArraysInstanced: 0, drawElementsInstanced: 0, shaderCompileErrors: [], programLinkErrors: [] };
+    window.__megaCityGlDiag = diag;
+    for (const contextName of ["WebGLRenderingContext", "WebGL2RenderingContext"]) {
+      const proto = window[contextName] && window[contextName].prototype;
+      if (!proto) continue;
+      for (const method of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+        if (typeof proto[method] !== "function") continue;
+        const original = proto[method];
+        proto[method] = function(...args) {
+          diag[method] = (diag[method] || 0) + 1;
+          return original.apply(this, args);
+        };
+      }
+      const compileOriginal = proto.compileShader;
+      if (compileOriginal) proto.compileShader = function(shader) {
+        const result = compileOriginal.call(this, shader);
+        if (!this.getShaderParameter(shader, this.COMPILE_STATUS)) diag.shaderCompileErrors.push(this.getShaderInfoLog(shader) || "unknown shader compile error");
+        return result;
+      };
+      const linkOriginal = proto.linkProgram;
+      if (linkOriginal) proto.linkProgram = function(program) {
+        const result = linkOriginal.call(this, program);
+        if (!this.getProgramParameter(program, this.LINK_STATUS)) diag.programLinkErrors.push(this.getProgramInfoLog(program) || "unknown program link error");
+        return result;
+      };
+    }
+  });
   page.on("console", message => {
     const value = message.text();
     messages.push(value);
@@ -73,6 +102,55 @@ try {
   fs.mkdirSync("build", { recursive: true });
   await canvas.screenshot({ path: "build/web-smoke.png" });
   const png = PNG.sync.read(fs.readFileSync("build/web-smoke.png"));
+  const glDiagnostic = await page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    const gl = canvas && (canvas.getContext("webgl2") || canvas.getContext("webgl"));
+    if (!gl) return { available: false };
+    const vertexSource = `#version 300 es
+      in vec2 a_position;
+      void main() { gl_Position = vec4(a_position, 0.0, 1.0); }`;
+    const fragmentSource = `#version 300 es
+      precision highp float;
+      out vec4 color;
+      void main() { color = vec4(1.0, 0.0, 1.0, 1.0); }`;
+    const compile = (type, source) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || "GL shader compilation failed");
+      return shader;
+    };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, vertexSource));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSource));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || "GL program link failed");
+    gl.useProgram(program);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.9,-0.9, 0.9,-0.9, 0.0,0.9]), gl.STATIC_DRAW);
+    const location = gl.getAttribLocation(program, "a_position");
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.finish();
+    const pixel = new Uint8Array(4);
+    gl.readPixels(Math.floor(canvas.width/2), Math.floor(canvas.height/2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return {
+      available: true,
+      testTriangleCenterPixel: Array.from(pixel),
+      glError: gl.getError(),
+      godotDrawCalls: window.__megaCityGlDiag || null
+    };
+  });
+  console.log("WEB_SMOKE_GL_DRAW_DIAGNOSTIC", JSON.stringify(glDiagnostic));
   const unique = new Set();
   let neutralScenePixels = 0;
   for (let y = Math.floor(png.height * 0.25); y < png.height; y += 4) {
