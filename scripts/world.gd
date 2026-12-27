@@ -22,6 +22,7 @@ func _ready() -> void:
 
     _make_environment()
     _make_city()
+    _make_startup_landmark()
     await get_tree().process_frame
 
     _make_city_detail()
@@ -41,10 +42,14 @@ func _ready() -> void:
         gameplay_camera.make_current()
     await get_tree().process_frame
     var active_camera := get_viewport().get_camera_3d()
+    var mesh_nodes := get_tree().get_nodes_in_group("visible_city_mesh")
     print("MEGA_CITY_WORLD_READY | player_valid=", is_instance_valid(player),
         " | enemies=", get_tree().get_nodes_in_group("enemies").size(),
         " | camera_found=", gameplay_camera != null,
         " | camera_current=", active_camera == gameplay_camera,
+        " | camera_position=", gameplay_camera.global_position if gameplay_camera else Vector3.ZERO,
+        " | camera_local_position=", gameplay_camera.position if gameplay_camera else Vector3.ZERO,
+        " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
 func _process(delta: float) -> void:
@@ -202,6 +207,51 @@ func _make_city() -> void:
     _make_street_furniture()
     _make_trees()
 
+
+func _make_startup_landmark() -> void:
+    # Visible downtown landmark beside the central avenue. It gives the
+    # player a clear near-field reference from the initial spawn camera.
+    var concrete := _mat(Color(0.43, 0.48, 0.51), 0.82)
+    var glass := _mat(Color(0.045, 0.20, 0.29), 0.22, 0.38)
+    var trim := _mat(Color(0.12, 0.17, 0.20), 0.62, 0.25)
+    var sign_material := StandardMaterial3D.new()
+    sign_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    sign_material.albedo_color = Color(1.0, 0.30, 0.055)
+    sign_material.emission_enabled = true
+    sign_material.emission = Color(0.7, 0.12, 0.015)
+
+    var landmark := StaticBody3D.new()
+    landmark.name = "Downtown_Transit_Tower"
+    landmark.position = Vector3(-7.5, 0.0, -30.0)
+    add_child(landmark)
+
+    _mesh_box(landmark, Vector3(13.0, 18.0, 9.0), Vector3(0, 9.0, 0), concrete)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(13.0, 18.0, 9.0)
+    collision.shape = shape
+    collision.position.y = 9.0
+    landmark.add_child(collision)
+
+    # Repeated full-height windows and clear horizontal floor divisions.
+    for floor_index in range(1, 6):
+        var y := float(floor_index) * 2.8
+        for side in [-1, 1]:
+            _mesh_box(landmark, Vector3(3.5, 1.65, 0.10),
+                Vector3(float(side) * 3.6, y, 4.56), glass)
+            _mesh_box(landmark, Vector3(3.7, 0.10, 0.14),
+                Vector3(float(side) * 3.6, y - 0.91, 4.59), trim)
+        _mesh_box(landmark, Vector3(12.9, 0.12, 9.1),
+            Vector3(0, y - 1.38, 0), trim)
+
+    _mesh_box(landmark, Vector3(13.8, 0.55, 9.8),
+        Vector3(0, 18.25, 0), trim)
+    _mesh_box(landmark, Vector3(3.2, 2.0, 0.18),
+        Vector3(0, 15.8, 4.63), sign_material)
+
+    # A lower annex frames the sidewalk without closing the avenue.
+    _box(self, Vector3(7.0, 7.0, 8.0),
+        Vector3(10.5, 3.5, -25.0), _mat(Color(0.55, 0.42, 0.30)), true)
 
 func _make_city_detail() -> void:
     # Three-dimensional combat cover, rooftop machinery and street-level props.
