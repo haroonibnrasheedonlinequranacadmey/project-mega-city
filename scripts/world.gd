@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/player.tscn")
+const BOT_SCRIPT = preload("res://scripts/bot.gd")
 var traffic: Array[Dictionary] = []
 var police_car: Node3D
 var player: CharacterBody3D
@@ -14,6 +15,7 @@ func _ready() -> void:
     player = PLAYER_SCENE.instantiate()
     player.position = Vector3(0, 0.15, 8)
     add_child(player)
+    _spawn_bots()
 
 func _process(delta: float) -> void:
     clock += delta
@@ -280,3 +282,15 @@ func _make_police() -> void:
 func _spin_wheels(vehicle: Node3D, delta: float, speed: float) -> void:
     for wheel in vehicle.find_children("Wheel","MeshInstance3D",true,false):
         wheel.rotate_object_local(Vector3(0,0,1),delta*speed*1.8)
+
+func _spawn_bots() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 731942
+    for i in range(8):
+        var bot := CharacterBody3D.new()
+        bot.set_script(BOT_SCRIPT)
+        bot.target = player
+        var angle := TAU * float(i) / 8.0
+        var radius := rng.randf_range(25.0,48.0)
+        bot.position = Vector3(cos(angle)*radius,0.1,sin(angle)*radius)
+        add_child(bot)
