@@ -45,6 +45,24 @@ func _ready() -> void:
         gameplay_camera.make_current()
     await get_tree().process_frame
     var active_camera := get_viewport().get_camera_3d()
+    await get_tree().process_frame
+    await get_tree().process_frame
+    var viewport_rid := get_viewport().get_viewport_rid()
+    var visible_objects := RenderingServer.viewport_get_render_info(
+        viewport_rid,
+        RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+        RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME
+    )
+    var visible_primitives := RenderingServer.viewport_get_render_info(
+        viewport_rid,
+        RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+        RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME
+    )
+    var visible_draw_calls := RenderingServer.viewport_get_render_info(
+        viewport_rid,
+        RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+        RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
+    )
     var mesh_nodes := get_tree().get_nodes_in_group("visible_city_mesh")
     print("MEGA_CITY_WORLD_READY | player_valid=", is_instance_valid(player),
         " | enemies=", get_tree().get_nodes_in_group("enemies").size(),
@@ -67,6 +85,10 @@ func _ready() -> void:
         " | static_mesh_aabb=", static_render_landmark.get_aabb() if is_instance_valid(static_render_landmark) else AABB(),
         " | static_layers=", static_render_landmark.layers if is_instance_valid(static_render_landmark) else 0,
         " | renderer=", ProjectSettings.get_setting("rendering/renderer/rendering_method.web", "gl_compatibility"),
+        " | rendered_objects=", visible_objects,
+        " | rendered_primitives=", visible_primitives,
+        " | rendered_draw_calls=", visible_draw_calls,
+        " | viewport_world_valid=", get_viewport().world_3d != null,
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
