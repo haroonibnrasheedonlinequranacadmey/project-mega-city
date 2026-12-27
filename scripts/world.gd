@@ -310,8 +310,8 @@ func _create_safe_zone() -> void:
     safe_zone_ring = MeshInstance3D.new()
     safe_zone_ring.name = "SafeZoneBoundary"
     var ring := TorusMesh.new()
-    ring.major_radius = safe_radius
-    ring.minor_radius = 0.22
+    ring.inner_radius = safe_radius - 0.22
+    ring.outer_radius = safe_radius + 0.22
     ring.rings = 96
     ring.ring_segments = 8
     safe_zone_ring.mesh = ring
@@ -330,7 +330,8 @@ func _update_safe_zone(delta: float) -> void:
     if safe_zone_clock > 25.0 and safe_radius > 16.0:
         safe_radius = maxf(16.0, safe_radius - 0.12 * delta)
         var ring_mesh := safe_zone_ring.mesh as TorusMesh
-        ring_mesh.major_radius = safe_radius
+        ring_mesh.inner_radius = safe_radius - 0.22
+        ring_mesh.outer_radius = safe_radius + 0.22
     zone_damage_clock += delta
     if zone_damage_clock < 1.0:
         return
