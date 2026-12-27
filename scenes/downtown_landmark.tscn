@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="BoxMesh" id="BoxMesh_landmark"]
+size = Vector3(13, 18, 9)
+
+[sub_resource type="StandardMaterial3D" id="Material_landmark"]
+shading_mode = 0
+albedo_color = Color(1, 0.3, 0.055, 1)
+emission_enabled = true
+emission = Color(0.7, 0.12, 0.015, 1)
+
+[node name="Static_Downtown_Render_Landmark" type="MeshInstance3D"]
+mesh = SubResource("BoxMesh_landmark")
+material_override = SubResource("Material_landmark")
+position = Vector3(-7.5, 9, -30)
