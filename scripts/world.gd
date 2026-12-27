@@ -39,12 +39,23 @@ func _ready() -> void:
     _spawn_loot()
     _create_safe_zone()
 
+    # Explicitly bind the scene's World3D to the root viewport on Web.
+    # This should already be the default, but the browser build diagnostics
+    # showed visible nodes and a current camera while the viewport drew no 3D.
+    if OS.has_feature("web"):
+        get_viewport().world_3d = get_world_3d()
+
     # Reassert the gameplay camera after the world is fully assembled.
     var gameplay_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
     if gameplay_camera:
         gameplay_camera.make_current()
     await get_tree().process_frame
     var active_camera := get_viewport().get_camera_3d()
+    var viewport_world := get_viewport().world_3d
+    var node_world := get_world_3d()
+    var camera_world := gameplay_camera.get_world_3d() if gameplay_camera else null
+    var landmark_instance_rid := startup_landmark_mesh.get_instance() if is_instance_valid(startup_landmark_mesh) else RID()
+    var landmark_mesh_rid := startup_landmark_mesh.mesh.get_rid() if is_instance_valid(startup_landmark_mesh) and startup_landmark_mesh.mesh else RID()
     await get_tree().process_frame
     await get_tree().process_frame
     var viewport_rid := get_viewport().get_viewport_rid()
@@ -88,7 +99,12 @@ func _ready() -> void:
         " | rendered_objects=", visible_objects,
         " | rendered_primitives=", visible_primitives,
         " | rendered_draw_calls=", visible_draw_calls,
-        " | viewport_world_valid=", get_viewport().world_3d != null,
+        " | viewport_world_valid=", viewport_world != null,
+        " | viewport_world_matches_root=", viewport_world == node_world,
+        " | camera_world_matches_root=", camera_world == node_world,
+        " | scenario_valid=", node_world.scenario.is_valid() if node_world else false,
+        " | landmark_instance_valid=", landmark_instance_rid.is_valid(),
+        " | landmark_mesh_rid_valid=", landmark_mesh_rid.is_valid(),
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
