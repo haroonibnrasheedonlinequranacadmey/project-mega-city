@@ -5,6 +5,7 @@ import fs from "node:fs";
 const messages = [];
 const errors = [];
 let worldReady = false;
+let worldReadyMessage = "";
 const browser = await chromium.launch({
   headless: true,
   args: [
@@ -24,7 +25,10 @@ try {
   page.on("console", message => {
     const value = message.text();
     messages.push(value);
-    if (value.includes("MEGA_CITY_WORLD_READY")) worldReady = true;
+    if (value.includes("MEGA_CITY_WORLD_READY")) {
+      worldReady = true;
+      worldReadyMessage = value;
+    }
     if (message.type() === "error" && !/favicon/i.test(value)) errors.push(value);
   });
   page.on("pageerror", error => errors.push(error.stack || error.message));
@@ -38,7 +42,7 @@ try {
   }
 
   await page.waitForSelector("canvas", { timeout: 30000 });
-  await page.waitForTimeout(20000);
+  await page.waitForTimeout(8000);
 
   const canvas = page.locator("canvas").first();
   const dimensions = await canvas.evaluate(element => ({
@@ -67,20 +71,43 @@ try {
     }
   }
 
+  // The previous pixel-only check was too weak: a sky gradient and a flat
+  // ground plane produced enough colors to pass even with no visible city.
+  // Require the startup landmark's orange 3D sign in the central game view.
+  let orangeLandmarkPixels = 0;
+  for (let y = Math.floor(png.height * 0.20); y < Math.floor(png.height * 0.86); y += 1) {
+    for (let x = Math.floor(png.width * 0.30); x < Math.floor(png.width * 0.78); x += 1) {
+      const offset = (png.width * y + x) * 4;
+      const r = png.data[offset], g = png.data[offset + 1], b = png.data[offset + 2];
+      if (r > 145 && r > g * 1.65 && g > b * 1.35) orangeLandmarkPixels++;
+    }
+  }
+  const meshMatch = worldReadyMessage.match(/city_meshes[=: ]+(\\d+)/i);
+  const cityMeshCount = meshMatch ? Number(meshMatch[1]) : 0;
+
   console.log("WEB_SMOKE_CANVAS", JSON.stringify(dimensions));
   console.log("WEB_SMOKE_PIXELS", JSON.stringify({
     uniqueColors: unique.size,
     neutralScenePixels,
+    orangeLandmarkPixels,
+    cityMeshCount,
     screenshot: "build/web-smoke.png"
   }));
   console.log("WEB_SMOKE_WORLD_READY", worldReady);
+  console.log("WEB_SMOKE_WORLD_DIAGNOSTICS", worldReadyMessage);
   if (!worldReady) {
     console.error("Godot did not emit MEGA_CITY_WORLD_READY. Runtime startup is not confirmed.");
     console.error("Browser messages:", messages.slice(-80).join("\\n"));
     throw new Error("3D world did not reach its ready state in the browser.");
   }
+  if (cityMeshCount < 150) {
+    throw new Error(`World generated too few city meshes (${cityMeshCount}); city scene may not have built.`);
+  }
+  if (orangeLandmarkPixels < 100) {
+    throw new Error(`The 3D downtown landmark is not visible in the camera view (${orangeLandmarkPixels} orange pixels). See build/web-smoke.png.`);
+  }
   if (unique.size < 100 || neutralScenePixels < 100) {
-    throw new Error("Canvas appears blank or only shows the sky/background; 3D scene pixels were not detected.");
+    throw new Error("Canvas appears blank; scene pixel check failed.");
   }
   if (errors.length) {
     console.error("Browser errors:", errors.join("\\n"));
