@@ -50,6 +50,9 @@ func _ready() -> void:
     _build_first_person_weapon()
     _build_hud()
     _build_web_render_probe(gameplay_camera)
+    print("WEB_PROBE_DIAGNOSTIC | feature_web=", OS.has_feature("web"),
+        " | probe_found=", gameplay_camera.get_node_or_null("WebGL_Render_Probe") != null,
+        " | camera_enabled=", gameplay_camera.is_current())
 
 func _build_web_render_probe(camera: Camera3D) -> void:
     # Temporary Web-only diagnostic geometry. It is fixed in camera space so
