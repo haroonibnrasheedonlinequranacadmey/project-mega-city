@@ -14,6 +14,9 @@ var safe_zone_ring: MeshInstance3D
 var match_finished := false
 var startup_landmark_mesh: MeshInstance3D
 var static_render_landmark: MeshInstance3D
+var server_probe_mesh: BoxMesh
+var server_probe_material: StandardMaterial3D
+var server_probe_instance: RID
 
 func _ready() -> void:
     # Stage startup across rendered frames so the browser does not stall on
@@ -26,6 +29,7 @@ func _ready() -> void:
     _make_environment()
     _make_city()
     _make_startup_landmark()
+    _make_server_render_probe()
     await get_tree().process_frame
 
     _make_city_detail()
@@ -105,6 +109,9 @@ func _ready() -> void:
         " | scenario_valid=", node_world.scenario.is_valid() if node_world else false,
         " | landmark_instance_valid=", landmark_instance_rid.is_valid(),
         " | landmark_mesh_rid_valid=", landmark_mesh_rid.is_valid(),
+        " | server_probe_instance_valid=", server_probe_instance.is_valid(),
+        " | server_probe_mesh_valid=", server_probe_mesh != null and server_probe_mesh.get_rid().is_valid(),
+        " | server_probe_material_valid=", server_probe_material != null and server_probe_material.get_rid().is_valid(),
         " | city_meshes=", mesh_nodes.size(),
         " | player_position=", player.global_position if is_instance_valid(player) else Vector3.ZERO)
 
@@ -313,6 +320,35 @@ func _make_startup_landmark() -> void:
     # A lower annex frames the sidewalk without closing the avenue.
     _box(self, Vector3(7.0, 7.0, 8.0),
         Vector3(10.5, 3.5, -25.0), _mat(Color(0.55, 0.42, 0.30)), true)
+
+func _make_server_render_probe() -> void:
+    # Diagnostic: bypass MeshInstance3D's scene-tree registration and attach
+    # one very visible mesh directly to the RenderingServer's active scenario.
+    # If this renders while ordinary nodes do not, the problem is node/scenario
+    # registration; if it does not, the problem is in viewport rendering.
+    server_probe_mesh = BoxMesh.new()
+    server_probe_mesh.size = Vector3(7.0, 7.0, 1.6)
+
+    server_probe_material = StandardMaterial3D.new()
+    server_probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    server_probe_material.albedo_color = Color(0.0, 1.0, 0.2, 1.0)
+    server_probe_material.emission_enabled = true
+    server_probe_material.emission = Color(0.0, 0.75, 0.12, 1.0)
+
+    server_probe_instance = RenderingServer.instance_create()
+    RenderingServer.instance_set_base(server_probe_instance, server_probe_mesh.get_rid())
+    RenderingServer.instance_set_scenario(server_probe_instance, get_world_3d().scenario)
+    RenderingServer.instance_set_transform(
+        server_probe_instance,
+        Transform3D(Basis.IDENTITY, Vector3(0.0, 4.0, -8.0))
+    )
+    RenderingServer.instance_set_layer_mask(server_probe_instance, 1)
+    RenderingServer.instance_set_surface_override_material(
+        server_probe_instance,
+        0,
+        server_probe_material.get_rid()
+    )
+    RenderingServer.instance_set_visible(server_probe_instance, true)
 
 func _make_city_detail() -> void:
     # Three-dimensional combat cover, rooftop machinery and street-level props.
