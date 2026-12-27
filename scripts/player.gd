@@ -13,6 +13,13 @@ var right_leg: Node3D
 var left_arm: Node3D
 var right_arm: Node3D
 var body_visual: Node3D
+var health := 100.0
+var ammo := 30
+var reserve_ammo := 120
+var fire_cooldown := 0.0
+var hud_health: Label
+var hud_ammo: Label
+var hud_status: Label
 
 func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -87,6 +94,8 @@ func _limb(parent: Node3D, pos: Vector3, radius: float, length: float, material:
     return pivot_node
 
 func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        _shoot()
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         rotate_y(-event.relative.x * mouse_sensitivity)
         pivot.rotate_x(-event.relative.y * mouse_sensitivity)
@@ -97,6 +106,13 @@ func _unhandled_input(event: InputEvent) -> void:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta: float) -> void:
+    fire_cooldown = maxf(0.0, fire_cooldown - delta)
+    if Input.is_key_pressed(KEY_R) and ammo < 30 and reserve_ammo > 0:
+        var needed := 30 - ammo
+        var loaded := mini(needed, reserve_ammo)
+        ammo += loaded
+        reserve_ammo -= loaded
+        _update_hud()
     if not is_on_floor():
         velocity.y -= gravity * delta
     if Input.is_action_just_pressed("jump") and is_on_floor():
@@ -120,3 +136,65 @@ func _physics_process(delta: float) -> void:
     left_arm.rotation.x = -sin(step_time)*0.38 if moving else 0.0
     right_arm.rotation.x = sin(step_time)*0.38 if moving else 0.0
     move_and_slide()
+
+func _build_hud() -> void:
+    var layer := CanvasLayer.new()
+    layer.name = "BattleHUD"
+    add_child(layer)
+    hud_health = Label.new()
+    hud_health.position = Vector2(24, 24)
+    hud_health.add_theme_font_size_override("font_size", 25)
+    hud_health.add_theme_color_override("font_color", Color(0.35, 1.0, 0.48))
+    layer.add_child(hud_health)
+    hud_ammo = Label.new()
+    hud_ammo.position = Vector2(24, 58)
+    hud_ammo.add_theme_font_size_override("font_size", 22)
+    hud_ammo.add_theme_color_override("font_color", Color.WHITE)
+    layer.add_child(hud_ammo)
+    hud_status = Label.new()
+    hud_status.position = Vector2(24, 94)
+    hud_status.add_theme_font_size_override("font_size", 18)
+    hud_status.add_theme_color_override("font_color", Color(1.0,0.83,0.35))
+    layer.add_child(hud_status)
+    var crosshair := Label.new()
+    crosshair.text = "+"
+    crosshair.set_anchors_preset(Control.PRESET_CENTER)
+    crosshair.position = Vector2(-10,-20)
+    crosshair.add_theme_font_size_override("font_size", 30)
+    crosshair.add_theme_color_override("font_color", Color(1,1,1,0.9))
+    layer.add_child(crosshair)
+    _update_hud()
+
+func _update_hud() -> void:
+    if is_instance_valid(hud_health):
+        hud_health.text = "HEALTH  %d" % int(health)
+        hud_ammo.text = "RIFLE  %02d / %03d   [R] RELOAD" % [ammo,reserve_ammo]
+        hud_status.text = "SURVIVE  •  [WASD] MOVE  [SHIFT] RUN  [SPACE] JUMP  [CLICK] FIRE"
+
+func take_damage(amount: float) -> void:
+    health = maxf(0.0, health - amount)
+    _update_hud()
+    if health <= 0.0:
+        hud_status.text = "YOU ARE DOWN  •  Refresh to restart match"
+        set_physics_process(false)
+        set_process_unhandled_input(false)
+
+func _shoot() -> void:
+    if fire_cooldown > 0.0 or health <= 0.0:
+        return
+    if ammo <= 0:
+        hud_status.text = "NO AMMO  •  Press R to reload"
+        return
+    ammo -= 1
+    fire_cooldown = 0.16
+    _update_hud()
+    var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+    var origin := camera.global_position
+    var direction := -camera.global_transform.basis.z
+    var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 110.0)
+    query.exclude = [get_rid()]
+    var hit := get_world_3d().direct_space_state.intersect_ray(query)
+    if not hit.is_empty():
+        var target = hit.collider
+        if target.has_method("take_damage"):
+            target.take_damage(34.0)
