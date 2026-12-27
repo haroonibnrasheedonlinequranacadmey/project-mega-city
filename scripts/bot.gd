@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal defeated
+
 var target: Node3D
 var health := 100.0
 var speed := 2.8
@@ -66,4 +68,5 @@ func take_damage(amount: float) -> void:
     health -= amount
     if health <= 0.0:
         alive = false
+        defeated.emit()
         queue_free()
