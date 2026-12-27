@@ -297,7 +297,7 @@ func _make_enterable_building() -> void:
     var sign_label := Label3D.new()
     sign_label.text = "MEGA CITY  •  POLICE OUTPOST"
     sign_label.position = Vector3(0,7.0,6.28)
-    sign_label.font_size =  thirty
+    sign_label.font_size = 32
     building.add_child(sign_label)
 
 func _make_street_furniture() -> void:
