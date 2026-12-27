@@ -309,15 +309,19 @@ func _make_city() -> void:
                     building.add_child(collision)
                     building.position = Vector3(bx,0,bz)
                     add_child(building)
-                    for floor in range(1, int(h/3.2)):
-                        for col in range(2):
-                            var wx := -w*0.27 + col*w*0.54
-                            _mesh_box(building, Vector3(1.55,1.15,0.09), Vector3(wx, floor*2.8, d/2.0+0.055), glass)
-                            _mesh_box(building, Vector3(1.7,0.10,0.13), Vector3(wx, floor*2.8-0.62, d/2.12), trim)
-                            _mesh_box(building, Vector3(0.09,1.3,0.12), Vector3(wx-0.83, floor*2.8, d/2.12), trim)
-                    _mesh_box(building, Vector3(w+0.35,0.22,d+0.35), Vector3(0,h+0.11,0), trim)
-                    _mesh_box(building, Vector3(2.8,2.5,0.14), Vector3(0,1.35,d/2.0+0.08), glass)
-                    _mesh_box(building, Vector3(3.1,0.18,0.25), Vector3(0,2.7,d/2.0+0.1), lane)
+                    # One grouped glass facade and two structural bands replace dozens
+                    # of per-window MeshInstances. This keeps the WebGL scene under
+                    # the practical instance budget while preserving a city skyline.
+                    _mesh_box(building, Vector3(w*0.70,h*0.72,0.10),
+                        Vector3(0,h*0.53,d/2.0+0.055), glass)
+                    _mesh_box(building, Vector3(w*0.76,0.16,0.14),
+                        Vector3(0,h*0.19,d/2.0+0.08), trim)
+                    _mesh_box(building, Vector3(w+0.35,0.22,d+0.35),
+                        Vector3(0,h+0.11,0), trim)
+                    _mesh_box(building, Vector3(2.8,2.5,0.14),
+                        Vector3(0,1.35,d/2.0+0.08), glass)
+                    _mesh_box(building, Vector3(3.1,0.18,0.25),
+                        Vector3(0,2.7,d/2.0+0.1), lane)
     _make_street_furniture()
     _make_trees()
 
@@ -418,20 +422,16 @@ func _make_city_detail() -> void:
         _box(self,Vector3(1.48,0.10,1.38),p+Vector3(0,1.37,0),metal,false)
         _box(self,Vector3(0.10,1.28,1.38),p+Vector3(0.68,0.68,0),metal,false)
     # Rooftop ventilation units make the skyline read as a lived-in city.
-    for sx in [-1,1]:
-        for sz in [-1,1]:
-            for i in range(3):
-                for j in range(3):
-                    var bx: float = float(sx) * (22.0 + float(i) * 18.0)
-                    var bz: float = float(sz) * (22.0 + float(j) * 18.0)
-                    var roof_h := 12.0 + float((i*7+j*5)%11)
-                    var unit := Node3D.new()
-                    unit.position = Vector3(bx,roof_h+0.35,bz)
-                    add_child(unit)
-                    _mesh_box(unit,Vector3(2.6,0.7,1.8),Vector3.ZERO,metal)
-                    _mesh_box(unit,Vector3(2.2,0.12,1.45),Vector3(0,0.42,0),concrete)
-                    for vent_i in range(4):
-                        _mesh_box(unit,Vector3(0.10,0.42,1.25),Vector3(-0.82+vent_i*0.55,-0.12,0),metal)
+    # A small number of combined rooftop units keep the skyline detailed
+    # without creating hundreds of separate vent meshes.
+    for p in [Vector3(-24,14, -24), Vector3(24,18,-42),
+        Vector3(-42,16,24), Vector3(42,20,42),
+        Vector3(-60,13,-42), Vector3(60,15,24)]:
+        var unit := Node3D.new()
+        unit.position = p
+        add_child(unit)
+        _mesh_box(unit,Vector3(2.8,0.9,2.0),Vector3.ZERO,metal)
+        _mesh_box(unit,Vector3(2.4,0.16,1.6),Vector3(0,0.52,0),concrete)
     # Alleys receive dumpsters, bins and bollards.
     var bin_mat := _mat(Color(0.12,0.24,0.20),0.78)
     for p in [Vector3(-15,0,35),Vector3(15,0,35),Vector3(-35,0,-15),Vector3(35,0,15),Vector3(-55,0,4),Vector3(55,0,-4)]:
@@ -521,8 +521,8 @@ func _make_enterable_building() -> void:
 func _make_street_furniture() -> void:
     var pole_mat := _mat(Color(0.16,0.18,0.19),0.55,0.35)
     var lamp_mat := _mat(Color(1.0,0.82,0.48),0.3)
-    for i in range(12):
-        var z := -72.0 + i*13.0
+    for i in range(6):
+        var z := -65.0 + i*26.0
         for side in [-1,1]:
             var pole := Node3D.new()
             pole.position = Vector3(side*13.2,0,z)
@@ -538,8 +538,8 @@ func _make_street_furniture() -> void:
 func _make_trees() -> void:
     var trunk := _mat(Color(0.24,0.14,0.08))
     var leaves := _mat(Color(0.10,0.28,0.13))
-    for i in range(12):
-        var x := -68.0+i*12.3
+    for i in range(8):
+        var x := -62.0+i*17.7
         for z in [-15.0,15.0]:
             var tree := Node3D.new()
             tree.position = Vector3(x,0,z)
@@ -617,12 +617,12 @@ func _make_vehicle(color: Color, is_bike := false, police := false) -> Node3D:
 
 func _make_traffic() -> void:
     var colors = [Color(0.72,0.12,0.08),Color(0.08,0.25,0.65),Color(0.76,0.70,0.52),Color(0.12,0.14,0.16),Color(0.12,0.48,0.28)]
-    for i in range(5):
+    for i in range(3):
         var car := _make_vehicle(colors[i])
         car.position = Vector3(-55.0+i*25.0,0.0,2.2)
         add_child(car)
         traffic.append({"node":car,"speed":7.0+i*0.8,"heading":0.0})
-    for i in range(4):
+    for i in range(2):
         var bike := _make_vehicle(Color(0.10,0.10,0.12) if i%2==0 else Color(0.65,0.10,0.06),true)
         bike.position = Vector3(65.0-i*30.0,0.0,-2.0)
         add_child(bike)
